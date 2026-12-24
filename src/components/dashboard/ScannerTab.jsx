@@ -1,33 +1,46 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../supabaseClient'
-import { Html5QrcodeScanner } from 'html5-qrcode'
-import { CheckCircle, AlertTriangle, XCircle } from 'lucide-react'
+import { Html5Qrcode } from 'html5-qrcode'
+import { CheckCircle, AlertTriangle, XCircle, Camera, RefreshCw } from 'lucide-react'
 
 export default function ScannerTab({ session, onScanComplete }) {
   const [scanResult, setScanResult] = useState(null)
+  const [cameraError, setCameraError] = useState('')
+  const [isStarting, setIsStarting] = useState(true)
   const isProcessing = useRef(false)
+  const html5QrCodeRef = useRef(null)
 
   useEffect(() => {
     if (!session) return
 
-    let scanner = null
-    const timeoutId = setTimeout(() => {
-      const readerEl = document.getElementById('reader')
-      if (!readerEl) return
+    let isMounted = true
+    const html5QrCode = new Html5Qrcode('reader')
+    html5QrCodeRef.current = html5QrCode
 
-      readerEl.innerHTML = ''
-      scanner = new Html5QrcodeScanner(
-        'reader',
-        {
-          fps: 10,
-          qrbox: { width: 240, height: 240 },
-          rememberLastUsedCamera: true
-        },
-        false
-      )
-
-      scanner.render(onScanSuccess, () => {})
-    }, 150)
+    async function startCamera() {
+      setIsStarting(true)
+      setCameraError('')
+      try {
+        await html5QrCode.start(
+          { facingMode: 'environment' }, // Otomatis pakai kamera belakang di HP
+          {
+            fps: 10,
+            qrbox: { width: 230, height: 230 },
+            aspectRatio: 1.0
+          },
+          onScanSuccess,
+          () => {}
+        )
+        if (isMounted) setIsStarting(false)
+      } catch {
+        if (isMounted) {
+          setIsStarting(false)
+          setCameraError(
+            'Kamera belum diizinkan atau tidak terdeteksi. Pastikan izin kamera sudah aktif di browser.'
+          )
+        }
+      }
+    }
 
     async function onScanSuccess(decodedText) {
       if (isProcessing.current) return
@@ -59,7 +72,11 @@ export default function ScannerTab({ session, onScanComplete }) {
 
       if (errAbsen) {
         if (errAbsen.code === '23505') {
-          tampilkanNotif('warn', 'Sudah Absen!', `${siswa.nama} (${siswa.kategori}) sudah tercatat hari ini.`)
+          tampilkanNotif(
+            'warn',
+            'Sudah Absen!',
+            `${siswa.nama} (${siswa.kategori}) sudah tercatat hari ini.`
+          )
         } else {
           tampilkanNotif('error', 'Gagal Menyimpan', errAbsen.message)
         }
@@ -90,20 +107,56 @@ export default function ScannerTab({ session, onScanComplete }) {
       }, 2800)
     }
 
+    // Beri sedikit jeda agar div #reader siap
+    const timer = setTimeout(startCamera, 150)
+
     return () => {
-      clearTimeout(timeoutId)
-      if (scanner) {
-        scanner.clear().catch(() => {})
+      isMounted = false
+      clearTimeout(timer)
+      if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
+        html5QrCodeRef.current
+          .stop()
+          .then(() => html5QrCodeRef.current.clear())
+          .catch(() => {})
       }
     }
   }, [session, onScanComplete])
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-3xl p-3 shadow-sm border border-slate-100 overflow-hidden">
-        <div id="reader" className="rounded-2xl overflow-hidden min-h-[260px]"></div>
+      <div className="bg-white rounded-3xl p-3 shadow-sm border border-slate-100 overflow-hidden relative">
+        {/* Tempat Video Kamera */}
+        <div
+          id="reader"
+          className="rounded-2xl overflow-hidden bg-slate-900 min-h-[280px] flex items-center justify-center"
+        ></div>
+
+        {/* Loading saat kamera baru dibuka */}
+        {isStarting && !cameraError && (
+          <div className="absolute inset-3 rounded-2xl bg-slate-900/90 text-white flex flex-col items-center justify-center gap-2">
+            <Camera size={28} className="animate-pulse text-emerald-400" />
+            <p className="text-xs font-medium">Membuka kamera...</p>
+          </div>
+        )}
+
+        {/* Pesan kalau kamera ditolak / error */}
+        {cameraError && (
+          <div className="absolute inset-3 rounded-2xl bg-slate-50 border border-slate-200 p-5 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center">
+              <Camera size={24} />
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{cameraError}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
+            >
+              <RefreshCw size={14} /> Muat Ulang
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* Notifikasi Hasil Scan */}
       {scanResult && (
         <div
           className={`p-4 rounded-2xl shadow-lg flex items-start gap-3 text-white ${
