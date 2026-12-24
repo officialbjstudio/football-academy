@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { supabase } from '../../supabaseClient'
 import { Html5Qrcode } from 'html5-qrcode'
 import {
@@ -7,7 +7,6 @@ import {
   CameraOff,
   CheckCircle2,
   AlertCircle,
-  AlertTriangle,
   Users,
   Clock,
   Tag,
@@ -57,14 +56,45 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
   const [loading, setLoading] = useState(false)
   const [notif, setNotif] = useState(null) // { type, title, message, time, kategori }
 
+  // State internal cadangan (kalau props dari parent kosong / 0)
+  const [localSiswa, setLocalSiswa] = useState([])
+  const [localRekap, setLocalRekap] = useState([])
+
   const scannerRef = useRef(null)
   const lastScanRef = useRef({ code: '', time: 0 })
   const notifTimerRef = useRef(null)
   const today = new Date().toISOString().split('T')[0]
 
+  // Fetch langsung dari Supabase supaya angka Total Siswa & Hadir tidak pernah 0
+  const fetchLocalData = useCallback(async () => {
+    const [siswaRes, absenRes] = await Promise.all([
+      supabase.from('siswa').select('*').order('nama', { ascending: true }),
+      supabase
+        .from('absensi')
+        .select('*, siswa(id, nama, kategori, kode_qr)')
+        .eq('tanggal', today)
+        .order('created_at', { ascending: false })
+    ])
+
+    if (!siswaRes.error && siswaRes.data) {
+      setLocalSiswa(siswaRes.data)
+    }
+    if (!absenRes.error && absenRes.data) {
+      setLocalRekap(absenRes.data)
+    }
+  }, [today])
+
+  useEffect(() => {
+    fetchLocalData()
+  }, [fetchLocalData])
+
+  // Pakai data dari props jika ada, kalau kosong pakai data lokal dari Supabase
+  const activeSiswaList = siswaList.length > 0 ? siswaList : localSiswa
+
   const hadirHariIni = useMemo(() => {
-    return rekapList.filter((item) => item.tanggal === today)
-  }, [rekapList, today])
+    const fromProps = rekapList.filter((item) => item.tanggal === today)
+    return fromProps.length > 0 ? fromProps : localRekap
+  }, [rekapList, localRekap, today])
 
   const closeNotif = () => {
     if (notifTimerRef.current) clearTimeout(notifTimerRef.current)
@@ -100,8 +130,8 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
     }
     lastScanRef.current = { code, time: now }
 
-    // 1. Cari di state siswaList dulu
-    let siswa = siswaList.find(
+    // 1. Cari di activeSiswaList dulu
+    let siswa = activeSiswaList.find(
       (s) => s.kode_qr?.trim().toLowerCase() === code.toLowerCase() || String(s.id) === code
     )
 
@@ -127,12 +157,13 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
       return
     }
 
-    const sudahAbsen = hadirHariIni.some((r) => r.siswa_id === siswa.id)
-    if (sudahAbsen) {
+    const dataSudahAbsen = hadirHariIni.find((r) => r.siswa_id === siswa.id)
+    if (dataSudahAbsen) {
+      const jamTadi = formatJam(dataSudahAbsen.created_at)
       showNotif(
-        'warning',
-        'Sudah Absen',
-        siswa.nama,
+        'info',
+        'Sudah Tercatat Hadir',
+        `${siswa.nama} sudah scan pada pukul ${jamTadi} WIB hari ini.`,
         siswa.kategori
       )
       return
@@ -160,6 +191,7 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
       siswa.nama,
       siswa.kategori
     )
+    fetchLocalData()
     if (onRefresh) onRefresh()
   }
 
@@ -221,16 +253,18 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
           titleColor: 'text-[#008748]',
           btnBg: 'bg-[#00AA5B] hover:bg-[#009450]',
           bar: 'bg-[#00AA5B]',
-          badge: 'bg-[#E6F7EF] text-[#008748]'
+          badge: 'bg-[#E6F7EF] text-[#008748]',
+          btnText: 'OK, Lanjut Scan'
         }
-      : notif?.type === 'warning'
+      : notif?.type === 'info'
         ? {
-            ring: 'bg-amber-50',
-            iconBg: 'bg-amber-500',
-            titleColor: 'text-amber-700',
-            btnBg: 'bg-amber-500 hover:bg-amber-600',
-            bar: 'bg-amber-500',
-            badge: 'bg-amber-50 text-amber-700'
+            ring: 'bg-blue-50',
+            iconBg: 'bg-blue-600',
+            titleColor: 'text-blue-700',
+            btnBg: 'bg-blue-600 hover:bg-blue-700',
+            bar: 'bg-blue-600',
+            badge: 'bg-blue-50 text-blue-700',
+            btnText: 'Mengerti'
           }
         : {
             ring: 'bg-rose-50',
@@ -238,7 +272,8 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
             titleColor: 'text-rose-700',
             btnBg: 'bg-rose-600 hover:bg-rose-700',
             bar: 'bg-rose-600',
-            badge: 'bg-rose-50 text-rose-700'
+            badge: 'bg-rose-50 text-rose-700',
+            btnText: 'Coba Lagi'
           }
 
   return (
@@ -273,7 +308,6 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
             className="animate-pop-in relative w-full max-w-[300px] bg-white rounded-3xl shadow-2xl overflow-hidden text-center"
           >
             <div className="p-6 pb-5 flex flex-col items-center">
-              {/* Lingkaran Ikon Beranimasi */}
               <div
                 className={`relative w-20 h-20 rounded-full flex items-center justify-center mb-3.5 ${notifTheme.ring}`}
               >
@@ -285,8 +319,8 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
                 >
                   {notif.type === 'success' ? (
                     <CheckCircle2 size={32} strokeWidth={2.5} />
-                  ) : notif.type === 'warning' ? (
-                    <AlertTriangle size={30} strokeWidth={2.5} />
+                  ) : notif.type === 'info' ? (
+                    <UserCheck size={30} strokeWidth={2.5} />
                   ) : (
                     <AlertCircle size={30} strokeWidth={2.5} />
                   )}
@@ -301,7 +335,6 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
                 {notif.message}
               </p>
 
-              {/* Info Kelas & Jam */}
               <div className="flex items-center justify-center gap-1.5 mt-2.5">
                 {notif.kategori && (
                   <span
@@ -320,11 +353,10 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
                 onClick={closeNotif}
                 className={`mt-5 w-full text-white text-xs font-bold py-2.5 rounded-xl transition cursor-pointer shadow-sm ${notifTheme.btnBg}`}
               >
-                OK
+                {notifTheme.btnText}
               </button>
             </div>
 
-            {/* Progress bar otomatis tutup */}
             <div className="h-1.5 w-full bg-[#F0F3F7]">
               <div className={`h-full animate-shrink-bar ${notifTheme.bar}`} />
             </div>
@@ -396,7 +428,7 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
               Total Siswa
             </p>
             <p className="text-lg sm:text-xl font-extrabold text-[#1F2937] leading-tight tabular-nums mt-0.5">
-              {siswaList.length}
+              {activeSiswaList.length}
             </p>
           </div>
         </div>
@@ -475,7 +507,6 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
           </div>
         </div>
       ) : (
-        /* Mode Input Manual */
         <form
           onSubmit={handleManualSubmit}
           className="bg-white rounded-xl border border-[#E5E7E9] p-4 sm:p-5 space-y-3"
