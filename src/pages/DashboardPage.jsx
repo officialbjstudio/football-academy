@@ -14,10 +14,24 @@ import KartuTab from '../components/dashboard/KartuTab'
 import LaporanTab from '../components/dashboard/LaporanTab'
 
 export default function DashboardPage({ session }) {
-  const [activeTab, setActiveTab] = useState('beranda')
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      return localStorage.getItem('futsal_active_tab') || 'beranda'
+    } catch {
+      return 'beranda'
+    }
+  })
   const [absenHariIni, setAbsenHariIni] = useState([])
   const [siswaList, setSiswaList] = useState([])
   const [rekapList, setRekapList] = useState([])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('futsal_active_tab', activeTab)
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+  }, [activeTab])
 
   const fetchAllData = useCallback(async () => {
     const today = new Date().toISOString().split('T')[0]
@@ -73,6 +87,15 @@ export default function DashboardPage({ session }) {
       isMounted = false
     }
   }, [])
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem('futsal_active_tab')
+    } catch {
+      // Abaikan
+    }
+    supabase.auth.signOut()
+  }
 
   const pageTitles = {
     beranda: 'Beranda',
@@ -137,7 +160,7 @@ export default function DashboardPage({ session }) {
               {session.user.email?.charAt(0) || 'P'}
             </div>
             <button
-              onClick={() => supabase.auth.signOut()}
+              onClick={handleLogout}
               className="md:hidden p-2 bg-white/15 hover:bg-white/25 text-white rounded-lg transition cursor-pointer"
               title="Keluar"
             >
@@ -159,7 +182,11 @@ export default function DashboardPage({ session }) {
           )}
           {activeTab === 'scan' && (
             <div className="max-w-md mx-auto">
-              <ScannerTab session={session} onScanComplete={fetchAllData} />
+              <ScannerTab
+                siswaList={siswaList}
+                rekapList={rekapList}
+                onRefresh={fetchAllData}
+              />
             </div>
           )}
           {activeTab === 'rekap' && <RekapTab rekapList={rekapList} />}

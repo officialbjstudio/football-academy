@@ -1,93 +1,356 @@
 import { Link } from 'react-router-dom'
-import { QrCode, ShieldCheck, Calendar, Trophy, ArrowRight } from 'lucide-react'
+import {
+  QrCode,
+  ShieldCheck,
+  Calendar,
+  Trophy,
+  ArrowRight,
+  Users,
+  Clock,
+  CheckCircle2,
+  Smartphone,
+  FileBarChart2,
+  CreditCard,
+  Award,
+  MapPin,
+  ChevronRight
+} from 'lucide-react'
+
+const FEATURES = [
+  {
+    icon: QrCode,
+    color: 'bg-[#00AA5B] text-white',
+    title: 'Scan Kartu Anggota',
+    desc: 'Pemain cukup membawa ID Card ke lapangan. Pelatih scan dari HP, kehadiran langsung tercatat rapi di database.'
+  },
+  {
+    icon: Calendar,
+    color: 'bg-blue-600 text-white',
+    title: 'Rekap & Sisa Kuota',
+    desc: 'Riwayat kehadiran setiap sesi latihan terekam otomatis beserta pemantauan sisa kuota paket latihan pemain.'
+  },
+  {
+    icon: ShieldCheck,
+    color: 'bg-amber-500 text-white',
+    title: 'Pantau Real-Time',
+    desc: 'Orang tua cukup memasukkan kode ID kartu untuk memastikan anak sudah benar-benar sampai dan ikut berlatih.'
+  },
+  {
+    icon: CreditCard,
+    color: 'bg-rose-600 text-white',
+    title: 'ID Card Digital & Cetak',
+    desc: 'Setiap anggota memiliki kartu identitas resmi lengkap dengan kode QR unik yang bisa dicetak atau diunduh HD.'
+  },
+  {
+    icon: FileBarChart2,
+    color: 'bg-teal-600 text-white',
+    title: 'Laporan Terstruktur',
+    desc: 'Admin dan pelatih dapat memantau daftar hadir harian, rekap bulanan, serta status iuran SPP dengan mudah.'
+  },
+  {
+    icon: Smartphone,
+    color: 'bg-slate-800 text-white',
+    title: 'Tanpa Aplikasi Ribet',
+    desc: 'Berbasis web ringan yang cepat dibuka dari HP Android, iPhone, maupun laptop langsung di pinggir lapangan.'
+  }
+]
+
+const STEPS = [
+  {
+    num: '01',
+    title: 'Pendaftaran Pemain',
+    desc: 'Admin mendaftarkan data pemain ke dalam sistem dan menentukan kelompok usia serta posisi bermain.'
+  },
+  {
+    num: '02',
+    title: 'Penerbitan Kartu QR',
+    desc: 'Kartu anggota resmi Football Academy Barudak FC dibuat otomatis dengan kode QR unik per pemain.'
+  },
+  {
+    num: '03',
+    title: 'Scan & Pantau Kehadiran',
+    desc: 'Pelatih melakukan scan saat tiba di lapangan. Data langsung masuk dan dapat dicek oleh orang tua kapan saja.'
+  }
+]
+
+const CATEGORIES = [
+  { nama: 'U-10', label: 'Pembinaan Dasar', desc: 'Fokus koordinasi, penguasaan bola dasar, dan kegembiraan bermain sepak bola.' },
+  { nama: 'U-12', label: 'Pengembangan Teknik', desc: 'Melatih passing, dribbling, kontrol bola, serta kerja sama tim di lapangan.' },
+  { nama: 'U-15', label: 'Taktik & Fisik', desc: 'Penguatan stamina, pemahaman posisi, transisi permainan, dan mental tanding.' },
+  { nama: 'Senior', label: 'Skuad Utama', desc: 'Latihan intensif, strategi pertandingan, dan kesiapan kompetisi resmi.' }
+]
+
+const FAQS = [
+  {
+    q: 'Apakah anak harus membawa HP saat latihan?',
+    a: 'Tidak perlu. Pemain cukup membawa kartu anggota fisik (ID Card) bergambar QR Code untuk di-scan oleh pelatih.'
+  },
+  {
+    q: 'Bagaimana cara orang tua mengecek kehadiran anak?',
+    a: 'Klik tombol "Cek Kehadiran Siswa" di halaman ini, lalu masukkan kode ID kartu anak Anda untuk melihat status kehadiran terbaru.'
+  },
+  {
+    q: 'Bagaimana jika kartu anggota hilang atau rusak?',
+    a: 'Admin atau pelatih bisa mencetak ulang maupun mengunduh ulang file kartu anggota dalam hitungan detik dari menu Cetak Kartu.'
+  }
+]
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col">
       {/* Navbar */}
-      <nav className="bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-extrabold text-emerald-600 text-lg">
-            <Trophy size={24} />
-            <span>FutsalAcademy</span>
+      <nav className="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
+              <Trophy size={16} />
+            </div>
+            <div className="min-w-0 leading-tight">
+              <p className="font-semibold text-[#1F2937] text-sm truncate">
+                Football Academy Barudak FC
+              </p>
+              <p className="hidden sm:block text-[10px] text-[#6D7588]">
+                Sistem Absensi Digital QR Code
+              </p>
+            </div>
           </div>
-          <Link
-            to="/login"
-            className="bg-emerald-600 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-emerald-700 transition"
-          >
-            Login Pelatih
-          </Link>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/cek"
+              className="hidden sm:inline-flex items-center text-xs font-medium text-[#6D7588] hover:text-[#00AA5B] px-3 py-1.5 transition"
+            >
+              Cek Kehadiran
+            </Link>
+            <Link
+              to="/login"
+              className="bg-[#00AA5B] text-white text-xs font-medium px-3.5 py-2 rounded-lg hover:bg-[#009450] transition"
+            >
+              Login Pelatih
+            </Link>
+          </div>
         </div>
       </nav>
 
       {/* Hero Section */}
-      <section className="max-w-5xl mx-auto px-4 py-12 md:py-20 text-center space-y-6">
-        <span className="inline-block bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wide">
-          Sistem Absensi Digital QR Code
-        </span>
-        <h1 className="text-3xl md:text-5xl font-extrabold leading-tight text-slate-900">
-          Absen Latihan Futsal <br className="hidden md:block" />
-          <span className="text-emerald-600">Cepat, Tertib & Transparan</span>
-        </h1>
-        <p className="text-slate-600 max-w-xl mx-auto text-sm md:text-base">
-          Cukup tunjukkan kartu anggota di pinggir lapangan. Pelatih scan, kehadiran tercatat otomatis, dan orang tua bisa pantau langsung sisa kuota latihan anak dari rumah.
-        </p>
+      <section className="relative overflow-hidden bg-white border-b border-slate-200">
+        <div className="max-w-5xl mx-auto px-4 py-12 md:py-16 text-center space-y-5">
+          <span className="inline-flex items-center gap-1.5 bg-[#E6F7EF] text-[#008748] text-[11px] font-medium px-3 py-1 rounded-full">
+            <Award size={13} /> Football Academy Barudak FC
+          </span>
 
-        {/* Tombol Utama */}
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-          <Link
-            to="/login"
-            className="inline-flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold px-6 py-3.5 rounded-2xl shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition"
-          >
-            <QrCode size={20} />
-            Masuk sebagai Pelatih / Admin
-          </Link>
-          <Link
-            to="/cek"
-            className="inline-flex items-center justify-center gap-2 bg-white text-slate-700 border border-slate-300 font-bold px-6 py-3.5 rounded-2xl hover:bg-slate-100 transition"
-          >
-            Cek Kehadiran Siswa
-            <ArrowRight size={18} />
-          </Link>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold leading-snug text-[#1F2937] max-w-2xl mx-auto">
+            Absen Latihan Sepak Bola <br className="hidden md:block" />
+            <span className="text-[#00AA5B]">Cepat, Tertib & Transparan</span>
+          </h1>
+
+          <p className="text-[#6D7588] max-w-xl mx-auto text-sm leading-relaxed">
+            Kelola kehadiran pemain, jadwal latihan, iuran SPP, dan kartu anggota resmi{' '}
+            <span className="font-medium text-[#1F2937]">Football Academy Barudak FC</span> dalam satu
+            sistem digital berbasis QR Code yang praktis digunakan di pinggir lapangan.
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-1">
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-2 bg-[#00AA5B] text-white text-sm font-medium px-5 py-2.5 rounded-xl hover:bg-[#009450] transition"
+            >
+              <QrCode size={17} />
+              Masuk sebagai Pelatih / Admin
+            </Link>
+            <Link
+              to="/cek"
+              className="inline-flex items-center justify-center gap-2 bg-white text-[#1F2937] border border-slate-300 text-sm font-medium px-5 py-2.5 rounded-xl hover:bg-slate-50 transition"
+            >
+              Cek Kehadiran Siswa
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          {/* Highlight Bar */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6 max-w-2xl mx-auto">
+            <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-3">
+              <Users size={17} className="text-[#00AA5B] mx-auto mb-1" />
+              <p className="text-sm font-semibold text-[#1F2937]">Semua Usia</p>
+              <p className="text-[11px] text-[#6D7588]">U-10 hingga Senior</p>
+            </div>
+            <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-3">
+              <Clock size={17} className="text-blue-600 mx-auto mb-1" />
+              <p className="text-sm font-semibold text-[#1F2937]">Real-Time</p>
+              <p className="text-[11px] text-[#6D7588]">Update Otomatis</p>
+            </div>
+            <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-3">
+              <QrCode size={17} className="text-amber-500 mx-auto mb-1" />
+              <p className="text-sm font-semibold text-[#1F2937]">1 Detik</p>
+              <p className="text-[11px] text-[#6D7588]">Scan Kartu QR</p>
+            </div>
+            <div className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-3">
+              <CheckCircle2 size={17} className="text-teal-600 mx-auto mb-1" />
+              <p className="text-sm font-semibold text-[#1F2937]">Transparan</p>
+              <p className="text-[11px] text-[#6D7588]">Pantauan Orang Tua</p>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Fitur Singkat */}
-      <section className="max-w-5xl mx-auto px-4 pb-16 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <div className="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center">
-            <QrCode size={22} />
-          </div>
-          <h3 className="font-bold text-lg">Scan Kartu Anggota</h3>
-          <p className="text-sm text-slate-600">
-            Anak nggak perlu bawa HP ke lapangan. Cukup bawa ID Card, pelatih scan langsung masuk ke database.
+      {/* Fitur Utama */}
+      <section className="max-w-5xl mx-auto px-4 py-12 w-full">
+        <div className="text-center max-w-lg mx-auto mb-8">
+          <span className="text-[11px] font-medium text-[#00AA5B] uppercase tracking-wider">
+            Fitur Unggulan
+          </span>
+          <h2 className="text-xl md:text-2xl font-semibold text-[#1F2937] mt-1">
+            Semua Kebutuhan Akademi dalam Satu Tempat
+          </h2>
+          <p className="text-xs sm:text-sm text-[#6D7588] mt-1.5">
+            Dirancang agar pelatih fokus melatih dan orang tua tenang memantau perkembangan anak.
           </p>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <div className="w-10 h-10 bg-amber-100 text-amber-600 rounded-xl flex items-center justify-center">
-            <Calendar size={22} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {FEATURES.map((f, i) => {
+            const Icon = f.icon
+            return (
+              <div
+                key={i}
+                className="bg-white p-5 rounded-xl border border-slate-200 hover:border-[#00AA5B] transition space-y-2.5"
+              >
+                <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${f.color}`}>
+                  <Icon size={18} />
+                </div>
+                <h3 className="font-semibold text-sm text-[#1F2937]">{f.title}</h3>
+                <p className="text-xs text-[#6D7588] leading-relaxed">{f.desc}</p>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Cara Kerja */}
+      <section className="bg-white border-y border-slate-200 py-12">
+        <div className="max-w-5xl mx-auto px-4">
+          <div className="text-center max-w-lg mx-auto mb-8">
+            <span className="text-[11px] font-medium text-blue-600 uppercase tracking-wider">
+              Alur Penggunaan
+            </span>
+            <h2 className="text-xl md:text-2xl font-semibold text-[#1F2937] mt-1">
+              Tiga Langkah Mudah Memulai
+            </h2>
           </div>
-          <h3 className="font-bold text-lg">Rekap & Sisa Kuota</h3>
-          <p className="text-sm text-slate-600">
-            Status Hadir atau Terlambat terdeteksi otomatis, dan sisa kuota paket latihan langsung terpotong.
-          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {STEPS.map((st, i) => (
+              <div
+                key={i}
+                className="relative bg-[#F8FAFC] border border-slate-200 rounded-xl p-5 space-y-2"
+              >
+                <span className="inline-block text-sm font-semibold text-[#00AA5B] bg-[#E6F7EF] px-2.5 py-0.5 rounded-lg">
+                  {st.num}
+                </span>
+                <h3 className="font-semibold text-sm sm:text-base text-[#1F2937]">{st.title}</h3>
+                <p className="text-xs text-[#6D7588] leading-relaxed">{st.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Kelompok Usia / Kategori */}
+      <section className="max-w-5xl mx-auto px-4 py-12 w-full">
+        <div className="text-center max-w-lg mx-auto mb-8">
+          <span className="text-[11px] font-medium text-amber-600 uppercase tracking-wider">
+            Kategori Pembinaan
+          </span>
+          <h2 className="text-xl md:text-2xl font-semibold text-[#1F2937] mt-1">
+            Kelompok Usia Football Academy Barudak FC
+          </h2>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center">
-            <ShieldCheck size={22} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {CATEGORIES.map((kat, i) => (
+            <div
+              key={i}
+              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-2.5"
+            >
+              <div>
+                <span className="inline-block bg-[#00AA5B] text-white text-[11px] font-medium px-2.5 py-0.5 rounded-md">
+                  {kat.nama}
+                </span>
+                <h3 className="font-semibold text-sm text-[#1F2937] mt-2.5">{kat.label}</h3>
+                <p className="text-xs text-[#6D7588] leading-relaxed mt-1">{kat.desc}</p>
+              </div>
+              <div className="pt-2 border-t border-slate-100 flex items-center text-[11px] font-medium text-[#00AA5B]">
+                <span>Kartu QR Khusus Kategori</span>
+                <ChevronRight size={13} className="ml-auto" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* FAQ Singkat */}
+      <section className="bg-white border-t border-slate-200 py-12">
+        <div className="max-w-2xl mx-auto px-4 space-y-3">
+          <div className="text-center mb-6">
+            <span className="text-[11px] font-medium text-[#00AA5B] uppercase tracking-wider">
+              Pertanyaan Umum
+            </span>
+            <h2 className="text-xl md:text-2xl font-semibold text-[#1F2937] mt-1">
+              Tanya Jawab Seputar Sistem
+            </h2>
           </div>
-          <h3 className="font-bold text-lg">Pantau Real-Time</h3>
-          <p className="text-sm text-slate-600">
-            Orang tua cukup masukkan ID kartu untuk memastikan anak sudah benar-benar sampai dan ikut latihan.
+
+          {FAQS.map((item, i) => (
+            <div
+              key={i}
+              className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-4 space-y-1"
+            >
+              <h3 className="font-semibold text-sm text-[#1F2937]">{item.q}</h3>
+              <p className="text-xs text-[#6D7588] leading-relaxed">{item.a}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CTA Penutup */}
+      <section className="max-w-5xl mx-auto px-4 py-10 w-full">
+        <div className="bg-[#00AA5B] text-white rounded-2xl p-7 md:p-10 text-center space-y-4">
+          <h2 className="text-xl md:text-2xl font-semibold">
+            Siap Kelola Absensi Lebih Tertib?
+          </h2>
+          <p className="text-xs sm:text-sm text-white/90 max-w-lg mx-auto">
+            Akses panel pelatih sekarang untuk mulai mencatat kehadiran pemain Football Academy Barudak FC.
           </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-1">
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-2 bg-white text-[#00AA5B] text-sm font-medium px-5 py-2.5 rounded-xl hover:bg-slate-100 transition"
+            >
+              <QrCode size={16} />
+              Login Pelatih / Admin
+            </Link>
+            <Link
+              to="/cek"
+              className="inline-flex items-center justify-center gap-2 bg-[#008748] text-white text-sm font-medium px-5 py-2.5 rounded-xl hover:bg-[#00733d] transition"
+            >
+              Cek Kehadiran Siswa
+            </Link>
+          </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="mt-auto bg-white border-t border-slate-200 py-5 text-center text-xs text-slate-500">
-        © 2026 FutsalAcademy • Sistem Absensi QR Code
+      <footer className="mt-auto bg-white border-t border-slate-200 py-6">
+        <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6D7588]">
+          <div className="flex items-center gap-2 font-medium text-[#1F2937]">
+            <Trophy size={15} className="text-[#00AA5B]" />
+            <span>Football Academy Barudak FC</span>
+          </div>
+          <p className="flex items-center gap-1">
+            <MapPin size={12} className="text-[#00AA5B]" />
+            Sistem Absensi Digital QR Code • © 2026
+          </p>
+        </div>
       </footer>
     </div>
   )
