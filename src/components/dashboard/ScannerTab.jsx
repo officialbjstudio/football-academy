@@ -1,185 +1,598 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../supabaseClient'
 import { Html5Qrcode } from 'html5-qrcode'
-import { CheckCircle, AlertTriangle, XCircle, Camera, RefreshCw } from 'lucide-react'
+import {
+  QrCode,
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
+  Users,
+  Clock,
+  Tag,
+  Search,
+  UserCheck,
+  Keyboard
+} from 'lucide-react'
 
-export default function ScannerTab({ session, onScanComplete }) {
-  const [scanResult, setScanResult] = useState(null)
-  const [cameraError, setCameraError] = useState('')
-  const [isStarting, setIsStarting] = useState(true)
-  const isProcessing = useRef(false)
-  const html5QrCodeRef = useRef(null)
+const AVATAR_COLORS = [
+  'bg-[#00AA5B] text-white',
+  'bg-blue-600 text-white',
+  'bg-teal-600 text-white',
+  'bg-amber-500 text-white',
+  'bg-rose-600 text-white',
+  'bg-cyan-600 text-white'
+]
+
+const getAvatarColor = (name = '') => {
+  const index = (name.charCodeAt(0) || 0) % AVATAR_COLORS.length
+  return AVATAR_COLORS[index]
+}
+
+const getKategoriBadgeStyle = (kat = '') => {
+  const k = kat.toLowerCase()
+  if (k.includes('7') || k.includes('8')) return 'bg-sky-600 text-white'
+  if (k.includes('10')) return 'bg-[#00AA5B] text-white'
+  if (k.includes('12')) return 'bg-teal-600 text-white'
+  if (k.includes('15')) return 'bg-cyan-600 text-white'
+  if (k.includes('18')) return 'bg-blue-600 text-white'
+  if (k === 'senior') return 'bg-amber-500 text-white'
+  return 'bg-slate-600 text-white'
+}
+
+const formatJam = (createdAt) => {
+  if (!createdAt) return '-'
+  const date = new Date(createdAt)
+  return date.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }) {
+  const [mode, setMode] = useState('camera') // 'camera' | 'manual'
+  const [isScanning, setIsScanning] = useState(false)
+  const [kodeInput, setKodeInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [notif, setNotif] = useState(null) // { type, title, message, time, kategori }
+
+  const scannerRef = useRef(null)
+  const lastScanRef = useRef({ code: '', time: 0 })
+  const notifTimerRef = useRef(null)
+  const today = new Date().toISOString().split('T')[0]
+
+  const hadirHariIni = useMemo(() => {
+    return rekapList.filter((item) => item.tanggal === today)
+  }, [rekapList, today])
+
+  const closeNotif = () => {
+    if (notifTimerRef.current) clearTimeout(notifTimerRef.current)
+    setNotif(null)
+  }
+
+  const showNotif = (type, title, message, kategori = '') => {
+    if (notifTimerRef.current) clearTimeout(notifTimerRef.current)
+    const nowTime = new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+    setNotif({ type, title, message, time: nowTime, kategori })
+    notifTimerRef.current = setTimeout(() => {
+      setNotif(null)
+    }, 3000)
+  }
 
   useEffect(() => {
-    if (!session) return
-
-    let isMounted = true
-    const html5QrCode = new Html5Qrcode('reader')
-    html5QrCodeRef.current = html5QrCode
-
-    async function startCamera() {
-      setIsStarting(true)
-      setCameraError('')
-      try {
-        await html5QrCode.start(
-          { facingMode: 'environment' }, // Otomatis pakai kamera belakang di HP
-          {
-            fps: 10,
-            qrbox: { width: 230, height: 230 },
-            aspectRatio: 1.0
-          },
-          onScanSuccess,
-          () => {}
-        )
-        if (isMounted) setIsStarting(false)
-      } catch {
-        if (isMounted) {
-          setIsStarting(false)
-          setCameraError(
-            'Kamera belum diizinkan atau tidak terdeteksi. Pastikan izin kamera sudah aktif di browser.'
-          )
-        }
-      }
+    return () => {
+      if (notifTimerRef.current) clearTimeout(notifTimerRef.current)
     }
+  }, [])
 
-    async function onScanSuccess(decodedText) {
-      if (isProcessing.current) return
-      isProcessing.current = true
+  const prosesAbsen = async (rawCode) => {
+    const code = (rawCode || '').trim()
+    if (!code) return
 
-      const { data: siswa, error: errSiswa } = await supabase
+    // Cegah double scan beruntun dari kamera dalam 3 detik
+    const now = Date.now()
+    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 3000) {
+      return
+    }
+    lastScanRef.current = { code, time: now }
+
+    // 1. Cari di state siswaList dulu
+    let siswa = siswaList.find(
+      (s) => s.kode_qr?.trim().toLowerCase() === code.toLowerCase() || String(s.id) === code
+    )
+
+    // 2. Fallback: cari langsung ke Supabase jika belum ada di state
+    if (!siswa) {
+      const { data, error: fetchErr } = await supabase
         .from('siswa')
         .select('*')
-        .eq('kode_qr', decodedText.trim().toUpperCase())
-        .single()
+        .ilike('kode_qr', code)
+        .maybeSingle()
 
-      if (errSiswa || !siswa) {
-        tampilkanNotif('error', 'QR Tidak Dikenal', `Kode "${decodedText}" tidak terdaftar.`)
-        return
+      if (!fetchErr && data) {
+        siswa = data
       }
+    }
 
-      const now = new Date()
-      const jam = now.getHours()
-      const menit = now.getMinutes()
-      const statusHadir = jam > 16 || (jam === 16 && menit > 15) ? 'Terlambat' : 'Hadir'
-
-      const { error: errAbsen } = await supabase.from('absensi').insert([
-        {
-          siswa_id: siswa.id,
-          status_hadir: statusHadir,
-          pelatih: session.user.email
-        }
-      ])
-
-      if (errAbsen) {
-        if (errAbsen.code === '23505') {
-          tampilkanNotif(
-            'warn',
-            'Sudah Absen!',
-            `${siswa.nama} (${siswa.kategori}) sudah tercatat hari ini.`
-          )
-        } else {
-          tampilkanNotif('error', 'Gagal Menyimpan', errAbsen.message)
-        }
-        return
-      }
-
-      if (siswa.sisa_kuota > 0) {
-        await supabase
-          .from('siswa')
-          .update({ sisa_kuota: siswa.sisa_kuota - 1 })
-          .eq('id', siswa.id)
-      }
-
-      tampilkanNotif(
-        'success',
-        `${statusHadir} — ${siswa.nama}`,
-        `Kategori: ${siswa.kategori} • Sisa kuota: ${Math.max(0, siswa.sisa_kuota - 1)}x`
+    if (!siswa) {
+      showNotif(
+        'error',
+        'QR Tidak Dikenal',
+        `Kode "${code}" tidak ditemukan di data siswa.`
       )
-
-      onScanComplete()
+      return
     }
 
-    function tampilkanNotif(type, title, desc) {
-      setScanResult({ type, title, desc })
-      setTimeout(() => {
-        setScanResult(null)
-        isProcessing.current = false
-      }, 2800)
+    const sudahAbsen = hadirHariIni.some((r) => r.siswa_id === siswa.id)
+    if (sudahAbsen) {
+      showNotif(
+        'warning',
+        'Sudah Absen',
+        siswa.nama,
+        siswa.kategori
+      )
+      return
     }
 
-    // Beri sedikit jeda agar div #reader siap
-    const timer = setTimeout(startCamera, 150)
+    setLoading(true)
+    const { error } = await supabase.from('absensi').insert([
+      {
+        siswa_id: siswa.id,
+        tanggal: today,
+        status_hadir: 'Hadir'
+      }
+    ])
+    setLoading(false)
 
-    return () => {
-      isMounted = false
-      clearTimeout(timer)
-      if (html5QrCodeRef.current && html5QrCodeRef.current.isScanning) {
-        html5QrCodeRef.current
-          .stop()
-          .then(() => html5QrCodeRef.current.clear())
-          .catch(() => {})
+    if (error) {
+      showNotif('error', 'Gagal Menyimpan', error.message)
+      return
+    }
+
+    setKodeInput('')
+    showNotif(
+      'success',
+      'Berhasil Hadir!',
+      siswa.nama,
+      siswa.kategori
+    )
+    if (onRefresh) onRefresh()
+  }
+
+  const stopCamera = async () => {
+    if (scannerRef.current && scannerRef.current.isScanning) {
+      try {
+        await scannerRef.current.stop()
+      } catch {
+        // Abaikan jika kamera sudah berhenti
       }
     }
-  }, [session, onScanComplete])
+    setIsScanning(false)
+  }
+
+  const startCamera = async () => {
+    closeNotif()
+    try {
+      if (!scannerRef.current) {
+        scannerRef.current = new Html5Qrcode('qr-reader-box')
+      }
+      await scannerRef.current.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          prosesAbsen(decodedText)
+        },
+        () => {}
+      )
+      setIsScanning(true)
+    } catch {
+      showNotif(
+        'error',
+        'Kamera Terblokir',
+        'Izinkan akses kamera di browser atau gunakan mode Manual.'
+      )
+      setIsScanning(false)
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (scannerRef.current && scannerRef.current.isScanning) {
+        scannerRef.current.stop().catch(() => {})
+      }
+    }
+  }, [])
+
+  const handleManualSubmit = (e) => {
+    e.preventDefault()
+    if (!kodeInput.trim()) return
+    prosesAbsen(kodeInput)
+  }
+
+  const notifTheme =
+    notif?.type === 'success'
+      ? {
+          ring: 'bg-[#E6F7EF]',
+          iconBg: 'bg-[#00AA5B]',
+          titleColor: 'text-[#008748]',
+          btnBg: 'bg-[#00AA5B] hover:bg-[#009450]',
+          bar: 'bg-[#00AA5B]',
+          badge: 'bg-[#E6F7EF] text-[#008748]'
+        }
+      : notif?.type === 'warning'
+        ? {
+            ring: 'bg-amber-50',
+            iconBg: 'bg-amber-500',
+            titleColor: 'text-amber-700',
+            btnBg: 'bg-amber-500 hover:bg-amber-600',
+            bar: 'bg-amber-500',
+            badge: 'bg-amber-50 text-amber-700'
+          }
+        : {
+            ring: 'bg-rose-50',
+            iconBg: 'bg-rose-600',
+            titleColor: 'text-rose-700',
+            btnBg: 'bg-rose-600 hover:bg-rose-700',
+            bar: 'bg-rose-600',
+            badge: 'bg-rose-50 text-rose-700'
+          }
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-3xl p-3 shadow-sm border border-slate-100 overflow-hidden relative">
-        {/* Tempat Video Kamera */}
+      {/* Animasi Popup Card Tengah */}
+      <style>{`
+        @keyframes popIn {
+          0% { opacity: 0; transform: scale(0.75); }
+          70% { transform: scale(1.04); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes shrinkBar {
+          from { width: 100%; }
+          to { width: 0%; }
+        }
+        .animate-pop-in {
+          animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-shrink-bar {
+          animation: shrinkBar 3s linear forwards;
+        }
+      `}</style>
+
+      {/* Center Floating Modal Card dengan Animasi */}
+      {notif && (
         <div
-          id="reader"
-          className="rounded-2xl overflow-hidden bg-slate-900 min-h-[280px] flex items-center justify-center"
-        ></div>
-
-        {/* Loading saat kamera baru dibuka */}
-        {isStarting && !cameraError && (
-          <div className="absolute inset-3 rounded-2xl bg-slate-900/90 text-white flex flex-col items-center justify-center gap-2">
-            <Camera size={28} className="animate-pulse text-emerald-400" />
-            <p className="text-xs font-medium">Membuka kamera...</p>
-          </div>
-        )}
-
-        {/* Pesan kalau kamera ditolak / error */}
-        {cameraError && (
-          <div className="absolute inset-3 rounded-2xl bg-slate-50 border border-slate-200 p-5 flex flex-col items-center justify-center text-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center">
-              <Camera size={24} />
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">{cameraError}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
-            >
-              <RefreshCw size={14} /> Muat Ulang
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Notifikasi Hasil Scan */}
-      {scanResult && (
-        <div
-          className={`p-4 rounded-2xl shadow-lg flex items-start gap-3 text-white ${
-            scanResult.type === 'success'
-              ? 'bg-emerald-600'
-              : scanResult.type === 'warn'
-              ? 'bg-amber-500'
-              : 'bg-red-500'
-          }`}
+          onClick={closeNotif}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]"
         >
-          {scanResult.type === 'success' && <CheckCircle className="shrink-0 mt-0.5" size={20} />}
-          {scanResult.type === 'warn' && <AlertTriangle className="shrink-0 mt-0.5" size={20} />}
-          {scanResult.type === 'error' && <XCircle className="shrink-0 mt-0.5" size={20} />}
-          <div>
-            <h2 className="font-bold text-sm">{scanResult.title}</h2>
-            <p className="text-xs opacity-95 mt-0.5">{scanResult.desc}</p>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-pop-in relative w-full max-w-[300px] bg-white rounded-3xl shadow-2xl overflow-hidden text-center"
+          >
+            <div className="p-6 pb-5 flex flex-col items-center">
+              {/* Lingkaran Ikon Beranimasi */}
+              <div
+                className={`relative w-20 h-20 rounded-full flex items-center justify-center mb-3.5 ${notifTheme.ring}`}
+              >
+                {notif.type === 'success' && (
+                  <span className="absolute inset-0 rounded-full bg-[#00AA5B]/25 animate-ping" />
+                )}
+                <div
+                  className={`relative w-14 h-14 rounded-full text-white flex items-center justify-center shadow-lg ${notifTheme.iconBg}`}
+                >
+                  {notif.type === 'success' ? (
+                    <CheckCircle2 size={32} strokeWidth={2.5} />
+                  ) : notif.type === 'warning' ? (
+                    <AlertTriangle size={30} strokeWidth={2.5} />
+                  ) : (
+                    <AlertCircle size={30} strokeWidth={2.5} />
+                  )}
+                </div>
+              </div>
+
+              <h3 className={`text-lg font-black tracking-tight ${notifTheme.titleColor}`}>
+                {notif.title}
+              </h3>
+
+              <p className="text-sm font-extrabold text-[#1F2937] mt-1 leading-snug">
+                {notif.message}
+              </p>
+
+              {/* Info Kelas & Jam */}
+              <div className="flex items-center justify-center gap-1.5 mt-2.5">
+                {notif.kategori && (
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${notifTheme.badge}`}
+                  >
+                    <Tag size={10} /> {notif.kategori}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#F0F3F7] text-[#6D7588] px-2.5 py-0.5 rounded-full">
+                  <Clock size={10} /> {notif.time} WIB
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeNotif}
+                className={`mt-5 w-full text-white text-xs font-bold py-2.5 rounded-xl transition cursor-pointer shadow-sm ${notifTheme.btnBg}`}
+              >
+                OK
+              </button>
+            </div>
+
+            {/* Progress bar otomatis tutup */}
+            <div className="h-1.5 w-full bg-[#F0F3F7]">
+              <div className={`h-full animate-shrink-bar ${notifTheme.bar}`} />
+            </div>
           </div>
         </div>
       )}
 
-      <p className="text-center text-xs text-slate-400">
-        Arahkan kamera ke QR Code pada kartu anggota siswa.
-      </p>
+      {/* Header */}
+      <div className="bg-white rounded-xl border border-[#E5E7E9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
+            <QrCode size={22} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base md:text-lg font-extrabold text-[#1F2937]">
+                Scan QR Absensi
+              </h2>
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#00AA5B] text-white px-2.5 py-0.5 rounded-full">
+                <Camera size={10} /> Live
+              </span>
+            </div>
+            <p className="text-xs text-[#6D7588] mt-0.5">
+              Arahkan kamera ke kartu QR siswa atau ketik kode manual.
+            </p>
+          </div>
+        </div>
+
+        {/* Toggle Mode Kamera / Manual */}
+        <div className="flex items-center gap-1.5 bg-[#F0F3F7] p-1 rounded-lg shrink-0">
+          <button
+            type="button"
+            onClick={() => setMode('camera')}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+              mode === 'camera'
+                ? 'bg-[#00AA5B] text-white'
+                : 'text-[#6D7588] hover:text-[#1F2937]'
+            }`}
+          >
+            <Camera size={14} />
+            <span>Kamera</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              stopCamera()
+              setMode('manual')
+            }}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+              mode === 'manual'
+                ? 'bg-slate-800 text-white'
+                : 'text-[#6D7588] hover:text-[#1F2937]'
+            }`}
+          >
+            <Keyboard size={14} />
+            <span>Manual</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3 Ringkasan Mini */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <Users size={18} />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
+              Total Siswa
+            </p>
+            <p className="text-lg sm:text-xl font-extrabold text-[#1F2937] leading-tight tabular-nums mt-0.5">
+              {siswaList.length}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
+            <UserCheck size={18} />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
+              Hadir
+            </p>
+            <p className="text-lg sm:text-xl font-extrabold text-[#00AA5B] leading-tight tabular-nums mt-0.5">
+              {hadirHariIni.length}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
+          <div
+            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-white flex items-center justify-center shrink-0 ${
+              isScanning ? 'bg-[#00AA5B]' : 'bg-amber-500'
+            }`}
+          >
+            <QrCode size={18} />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
+              Status
+            </p>
+            <p className="text-xs sm:text-sm font-extrabold text-[#1F2937] leading-tight mt-1">
+              {isScanning ? 'Aktif' : 'Siap'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Area Scanner Kamera */}
+      {mode === 'camera' ? (
+        <div className="bg-white rounded-xl border border-[#E5E7E9] p-4 sm:p-5 flex flex-col items-center gap-4">
+          <div className="w-full max-w-sm bg-slate-900 rounded-2xl overflow-hidden border-2 border-[#E5E7E9] relative min-h-[260px] flex items-center justify-center">
+            <div id="qr-reader-box" className="w-full" />
+            {!isScanning && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center bg-slate-900">
+                <div className="w-14 h-14 rounded-2xl bg-[#00AA5B] text-white flex items-center justify-center mb-3">
+                  <QrCode size={28} />
+                </div>
+                <p className="text-sm font-extrabold">Kamera Belum Aktif</p>
+                <p className="text-xs text-white/70 mt-1">
+                  Tekan tombol di bawah untuk mulai memindai kartu QR siswa.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!isScanning ? (
+              <button
+                type="button"
+                onClick={startCamera}
+                className="inline-flex items-center gap-2 bg-[#00AA5B] hover:bg-[#009450] text-white text-xs font-bold px-5 py-2.5 rounded-lg transition cursor-pointer"
+              >
+                <Camera size={16} />
+                <span>Mulai Kamera</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-5 py-2.5 rounded-lg transition cursor-pointer"
+              >
+                <CameraOff size={16} />
+                <span>Matikan Kamera</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Mode Input Manual */
+        <form
+          onSubmit={handleManualSubmit}
+          className="bg-white rounded-xl border border-[#E5E7E9] p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#F0F3F7]">
+            <div className="w-9 h-9 rounded-xl bg-slate-800 text-white flex items-center justify-center shrink-0">
+              <Keyboard size={17} />
+            </div>
+            <div>
+              <h3 className="text-sm font-extrabold text-[#1F2937]">
+                Absen Manual via Kode QR
+              </h3>
+              <p className="text-[11px] text-[#6D7588]">
+                Cocok saat menggunakan barcode scanner atau laptop tanpa kamera.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search
+                size={16}
+                className="text-[#9FA6B2] absolute left-3.5 top-1/2 -translate-y-1/2"
+              />
+              <input
+                type="text"
+                placeholder="Ketik kode QR siswa (contoh: FUT-1234)..."
+                value={kodeInput}
+                onChange={(e) => setKodeInput(e.target.value)}
+                className="w-full bg-[#F8FAFC] border border-[#E5E7E9] rounded-lg pl-10 pr-4 py-2.5 text-xs font-semibold text-[#1F2937] focus:bg-white focus:outline-none focus:border-[#00AA5B] transition"
+                autoFocus
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading || !kodeInput.trim()}
+              className="inline-flex items-center justify-center gap-1.5 bg-[#00AA5B] hover:bg-[#009450] disabled:opacity-50 text-white text-xs font-bold px-5 py-2.5 rounded-lg transition cursor-pointer shrink-0"
+            >
+              <CheckCircle2 size={15} />
+              <span>{loading ? 'Menyimpan...' : 'Catat Hadir'}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Daftar Hadir Hari Ini */}
+      <div className="bg-white rounded-xl border border-[#E5E7E9] overflow-hidden">
+        <div className="px-4 py-3.5 border-b border-[#F0F3F7] flex items-center justify-between">
+          <h3 className="text-sm font-extrabold text-[#1F2937]">
+            Daftar Hadir Hari Ini
+          </h3>
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#00AA5B] text-white px-2.5 py-0.5 rounded-full">
+            {hadirHariIni.length} Siswa
+          </span>
+        </div>
+
+        {hadirHariIni.length === 0 ? (
+          <div className="p-8 text-center">
+            <p className="text-xs font-bold text-[#1F2937]">Belum ada siswa yang scan hari ini</p>
+            <p className="text-[11px] text-[#6D7588] mt-0.5">
+              Hasil scan akan langsung muncul di sini secara otomatis.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#F0F3F7]">
+            {hadirHariIni.map((item) => {
+              const nama = item.siswa?.nama || 'Siswa Tidak Dikenal'
+              const kategori = item.siswa?.kategori || '-'
+              const kodeQr = item.siswa?.kode_qr || '-'
+
+              return (
+                <div
+                  key={item.id}
+                  className="p-3.5 flex items-center justify-between gap-2.5 hover:bg-[#F8FAFC] transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm uppercase shrink-0 ${getAvatarColor(
+                        nama
+                      )}`}
+                    >
+                      {nama.charAt(0)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-extrabold text-[#1F2937] truncate">
+                        {nama}
+                      </p>
+                      <div className="flex items-center flex-wrap gap-1 mt-1">
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md ${getKategoriBadgeStyle(
+                            kategori
+                          )}`}
+                        >
+                          <Tag size={9} /> {kategori}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-slate-800 text-white px-2 py-0.5 rounded-md">
+                          <QrCode size={9} /> {kodeQr}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#00AA5B] text-white px-2.5 py-1 rounded-lg">
+                      <CheckCircle2 size={11} /> Hadir
+                    </span>
+                    <p className="text-[10px] font-medium text-[#6D7588] mt-1 flex items-center justify-end gap-1">
+                      <Clock size={10} className="text-blue-600" />
+                      {formatJam(item.created_at)} WIB
+                    </p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

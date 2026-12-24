@@ -2,11 +2,16 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../supabaseClient'
 import { LogOut, QrCode, Users, ClipboardList, Trophy, Home, User } from 'lucide-react'
 
+import Sidebar from '../components/dashboard/Sidebar'
 import BerandaTab from '../components/dashboard/BerandaTab'
 import SiswaTab from '../components/dashboard/SiswaTab'
 import ScannerTab from '../components/dashboard/ScannerTab'
 import RekapTab from '../components/dashboard/RekapTab'
 import AkunTab from '../components/dashboard/AkunTab'
+import JadwalTab from '../components/dashboard/JadwalTab'
+import IuranTab from '../components/dashboard/IuranTab'
+import KartuTab from '../components/dashboard/KartuTab'
+import LaporanTab from '../components/dashboard/LaporanTab'
 
 export default function DashboardPage({ session }) {
   const [activeTab, setActiveTab] = useState('beranda')
@@ -70,60 +75,110 @@ export default function DashboardPage({ session }) {
   }, [])
 
   const pageTitles = {
-    beranda: 'Beranda Monitoring',
+    beranda: 'Beranda',
     siswa: 'Data Siswa',
-    scan: 'Scanner QR',
+    scan: 'Scan QR',
     rekap: 'Rekap Absensi',
-    akun: 'Akun & Pengaturan'
+    akun: 'Akun',
+    jadwal: 'Jadwal Latihan',
+    iuran: 'Iuran SPP',
+    kartu: 'Cetak Kartu',
+    laporan: 'Laporan'
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col max-w-md mx-auto relative pb-24 shadow-xl shadow-slate-200/60">
-      {/* Header */}
-      <header className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-5 py-4 flex justify-between items-center sticky top-0 z-20 shadow-md">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
-            <Trophy size={20} />
-          </div>
-          <div>
-            <h1 className="font-bold text-base leading-tight">{pageTitles[activeTab]}</h1>
-            <p className="text-[11px] opacity-90 truncate max-w-[190px]">{session.user.email}</p>
-          </div>
-        </div>
-        <button
-          onClick={() => supabase.auth.signOut()}
-          className="p-2 bg-white/15 hover:bg-white/25 rounded-xl transition cursor-pointer"
-          title="Keluar"
-        >
-          <LogOut size={18} />
-        </button>
-      </header>
+    <div className="min-h-screen bg-[#F0F3F7] flex text-[#212121]">
+      {/* SIDEBAR DESKTOP */}
+      <Sidebar activeTab={activeTab} onNavigate={setActiveTab} />
 
-      {/* Isi Halaman Sesuai Tab */}
-      <main className="p-4 flex-1">
-        {activeTab === 'beranda' && (
-          <BerandaTab
-            siswaList={siswaList}
-            absenHariIni={absenHariIni}
-            onGoToScan={() => setActiveTab('scan')}
-          />
-        )}
-        {activeTab === 'siswa' && (
-          <SiswaTab siswaList={siswaList} onRefresh={fetchAllData} />
-        )}
-        {activeTab === 'scan' && (
-          <ScannerTab session={session} onScanComplete={fetchAllData} />
-        )}
-        {activeTab === 'rekap' && <RekapTab rekapList={rekapList} />}
-        {activeTab === 'akun' && <AkunTab session={session} />}
-      </main>
+      {/* KONTEN UTAMA */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header: Hijau Solid Tokopedia di Mobile, Putih Bersih di Desktop */}
+        <header className="bg-[#00AA5B] md:bg-white text-white md:text-[#212121] border-b border-[#009450] md:border-[#E5E7E9] h-16 px-4 md:px-6 flex justify-between items-center sticky top-0 z-20">
+          {/* Kiri: Brand / Judul */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="md:hidden w-9 h-9 bg-white text-[#00AA5B] rounded-xl flex items-center justify-center shrink-0">
+              <Trophy size={18} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="font-extrabold text-base md:text-lg leading-tight truncate">
+                  {pageTitles[activeTab]}
+                </h1>
+                <span className="md:hidden text-[10px] font-bold bg-white/20 text-white px-2 py-0.5 rounded-full shrink-0">
+                  Live
+                </span>
+              </div>
+              <p className="text-[11px] text-white/85 md:text-[#6D7588] truncate">
+                {activeTab === 'beranda'
+                  ? `Halo, ${session.user.email?.split('@')[0] || 'Pelatih'}`
+                  : 'FutsalHub Academy'}
+              </p>
+            </div>
+          </div>
 
-      {/* Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 flex items-center justify-around px-1 py-2 z-20 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+          {/* Kanan: Profil Pelatih (Desktop) & Avatar + Logout (Mobile) */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Desktop */}
+            <div className="hidden md:flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-full border border-[#E5E7E9] bg-[#F8FAFC]">
+              <div className="text-right leading-tight">
+                <p className="text-xs font-bold text-[#212121]">Pelatih</p>
+                <p className="text-[11px] text-[#6D7588] max-w-[160px] truncate">
+                  {session.user.email}
+                </p>
+              </div>
+              <div className="w-8 h-8 rounded-full bg-[#00AA5B] text-white flex items-center justify-center text-xs font-bold uppercase shrink-0">
+                {session.user.email?.charAt(0) || 'P'}
+              </div>
+            </div>
+
+            {/* Mobile */}
+            <div className="md:hidden w-8 h-8 rounded-full bg-white text-[#00AA5B] flex items-center justify-center text-xs font-extrabold uppercase shrink-0">
+              {session.user.email?.charAt(0) || 'P'}
+            </div>
+            <button
+              onClick={() => supabase.auth.signOut()}
+              className="md:hidden p-2 bg-white/15 hover:bg-white/25 text-white rounded-lg transition cursor-pointer"
+              title="Keluar"
+            >
+              <LogOut size={17} />
+            </button>
+          </div>
+        </header>
+
+        <main className="p-3.5 md:p-6 flex-1 pb-24 md:pb-8 max-w-5xl w-full mx-auto">
+          {activeTab === 'beranda' && (
+            <BerandaTab
+              siswaList={siswaList}
+              absenHariIni={absenHariIni}
+              onNavigate={setActiveTab}
+            />
+          )}
+          {activeTab === 'siswa' && (
+            <SiswaTab siswaList={siswaList} onRefresh={fetchAllData} />
+          )}
+          {activeTab === 'scan' && (
+            <div className="max-w-md mx-auto">
+              <ScannerTab session={session} onScanComplete={fetchAllData} />
+            </div>
+          )}
+          {activeTab === 'rekap' && <RekapTab rekapList={rekapList} />}
+          {activeTab === 'akun' && <AkunTab session={session} />}
+          {activeTab === 'jadwal' && <JadwalTab />}
+          {activeTab === 'iuran' && <IuranTab siswaList={siswaList} />}
+          {activeTab === 'kartu' && <KartuTab siswaList={siswaList} />}
+          {activeTab === 'laporan' && (
+            <LaporanTab siswaList={siswaList} rekapList={rekapList} />
+          )}
+        </main>
+      </div>
+
+      {/* BOTTOM BAR MOBILE */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E5E7E9] flex items-center justify-around px-1 py-1.5 z-20">
         <button
           onClick={() => setActiveTab('beranda')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 rounded-xl transition cursor-pointer ${
-            activeTab === 'beranda' ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-600'
+          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 cursor-pointer ${
+            activeTab === 'beranda' ? 'text-[#00AA5B]' : 'text-[#6D7588]'
           }`}
         >
           <Home size={20} />
@@ -132,8 +187,8 @@ export default function DashboardPage({ session }) {
 
         <button
           onClick={() => setActiveTab('siswa')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 rounded-xl transition cursor-pointer ${
-            activeTab === 'siswa' ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-600'
+          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 cursor-pointer ${
+            activeTab === 'siswa' ? 'text-[#00AA5B]' : 'text-[#6D7588]'
           }`}
         >
           <Users size={20} />
@@ -142,16 +197,16 @@ export default function DashboardPage({ session }) {
 
         <button
           onClick={() => setActiveTab('scan')}
-          className="-mt-7 w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-full shadow-lg shadow-emerald-300/80 border-4 border-white flex items-center justify-center hover:scale-105 transition cursor-pointer shrink-0"
+          className="-mt-6 w-13 h-13 bg-[#00AA5B] text-white rounded-full border-4 border-[#F0F3F7] flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
           title="Scan QR"
         >
-          <QrCode size={26} />
+          <QrCode size={22} />
         </button>
 
         <button
           onClick={() => setActiveTab('rekap')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 rounded-xl transition cursor-pointer ${
-            activeTab === 'rekap' ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-600'
+          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 cursor-pointer ${
+            activeTab === 'rekap' ? 'text-[#00AA5B]' : 'text-[#6D7588]'
           }`}
         >
           <ClipboardList size={20} />
@@ -160,8 +215,8 @@ export default function DashboardPage({ session }) {
 
         <button
           onClick={() => setActiveTab('akun')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 rounded-xl transition cursor-pointer ${
-            activeTab === 'akun' ? 'text-emerald-600' : 'text-slate-400 hover:text-slate-600'
+          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 cursor-pointer ${
+            activeTab === 'akun' ? 'text-[#00AA5B]' : 'text-[#6D7588]'
           }`}
         >
           <User size={20} />
