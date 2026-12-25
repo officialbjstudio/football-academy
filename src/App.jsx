@@ -6,6 +6,7 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import CekSiswaPage from "./pages/CekSiswaPage";
 import DaftarPage from "./pages/DaftarPage";
+import FormasiPage from "./pages/FormasiPage";
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage session={session} />} />
         <Route path="/cek" element={<CekSiswaPage />} />
         <Route path="/daftar" element={<DaftarPage />} />
+        <Route path="/formasi" element={<FormasiPage />} />
         <Route
           path="/dashboard"
           element={

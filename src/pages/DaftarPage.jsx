@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   QrCode,
   Send,
+  Camera,
+  X,
 } from "lucide-react";
 
 const DEFAULT_POSISI = [
@@ -45,6 +47,8 @@ export default function DaftarPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [submittedData, setSubmittedData] = useState(null);
+  const [fotoFile, setFotoFile] = useState(null);
+  const [fotoPreview, setFotoPreview] = useState("");
   const [brand, setBrand] = useState({
     nama_akademi: "Football Academy Barudak FC",
     subtitle: "Formulir Pendaftaran Pemain Baru",
@@ -116,6 +120,26 @@ export default function DaftarPage() {
     return () => clearTimeout(timer);
   }, [submittedData, navigate]);
 
+  const handlePilihFoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg("Ukuran foto maksimal 2MB.");
+      return;
+    }
+
+    setErrorMsg("");
+    setFotoFile(file);
+    setFotoPreview(URL.createObjectURL(file));
+  };
+
+  const handleHapusFoto = () => {
+    setFotoFile(null);
+    if (fotoPreview) URL.revokeObjectURL(fotoPreview);
+    setFotoPreview("");
+  };
+
   const generateKodeQR = () => {
     const random = Math.floor(1000 + Math.random() * 9000);
     return `BRK-${random}`;
@@ -129,6 +153,29 @@ export default function DaftarPage() {
     setErrorMsg("");
 
     const kodeQrBaru = generateKodeQR();
+    let fotoUrl = null;
+
+    // Upload foto ke bucket assets/siswa jika ada
+    if (fotoFile) {
+      const ext = fotoFile.name.split(".").pop();
+      const filePath = `siswa/${kodeQrBaru}-${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("assets")
+        .upload(filePath, fotoFile, { upsert: true });
+
+      if (uploadError) {
+        setLoading(false);
+        setErrorMsg("Gagal mengupload foto: " + uploadError.message);
+        return;
+      }
+
+      const { data: publicData } = supabase.storage
+        .from("assets")
+        .getPublicUrl(filePath);
+      fotoUrl = publicData.publicUrl;
+    }
+
     const payload = {
       nama: form.nama.trim(),
       kode_qr: kodeQrBaru,
@@ -140,6 +187,7 @@ export default function DaftarPage() {
       no_hp_ortu: form.no_hp_ortu.trim() || null,
       no_wa_ortu: form.no_hp_ortu.trim() || null,
       alamat: form.alamat.trim() || null,
+      foto_url: fotoUrl,
       status: "Aktif",
     };
 
@@ -179,9 +227,17 @@ export default function DaftarPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden animate-modal-pop">
             <div className="p-6 text-center space-y-4">
-              <div className="w-16 h-16 rounded-full bg-[#E6F7EF] text-[#00AA5B] flex items-center justify-center mx-auto">
-                <CheckCircle2 size={38} strokeWidth={2.2} />
-              </div>
+              {submittedData.foto_url ? (
+                <img
+                  src={submittedData.foto_url}
+                  alt={submittedData.nama}
+                  className="w-16 h-16 rounded-full object-cover border-2 border-[#00AA5B] mx-auto"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-full bg-[#E6F7EF] text-[#00AA5B] flex items-center justify-center mx-auto">
+                  <CheckCircle2 size={38} strokeWidth={2.2} />
+                </div>
+              )}
 
               <div className="space-y-1">
                 <h2 className="text-lg font-bold text-[#1F2937]">
@@ -304,8 +360,53 @@ export default function DaftarPage() {
                   Identitas Pemain
                 </h2>
                 <p className="text-[11px] text-[#6D7588]">
-                  Data utama untuk kartu anggota & absensi QR.
+                  Data utama untuk kartu anggota, formasi & absensi QR.
                 </p>
+              </div>
+            </div>
+
+            {/* Upload Foto Pemain */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-[#F8FAFC] border border-slate-200 rounded-xl p-3.5">
+              <div className="relative w-20 h-20 rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                {fotoPreview ? (
+                  <>
+                    <img
+                      src={fotoPreview}
+                      alt="Preview Foto"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleHapusFoto}
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black transition cursor-pointer"
+                      title="Hapus foto"
+                    >
+                      <X size={12} />
+                    </button>
+                  </>
+                ) : (
+                  <Camera size={24} className="text-slate-400" />
+                )}
+              </div>
+
+              <div className="space-y-1.5 flex-1">
+                <p className="text-xs font-semibold text-[#1F2937]">
+                  Foto Pemain (Opsional)
+                </p>
+                <p className="text-[11px] text-[#6D7588]">
+                  Digunakan untuk ID Card & tampilan Formasi Tim. Format
+                  JPG/PNG, maks 2MB.
+                </p>
+                <label className="inline-flex items-center gap-1.5 bg-[#00AA5B] hover:bg-[#009450] text-white text-xs font-medium px-3.5 py-2 rounded-lg transition cursor-pointer">
+                  <Camera size={14} />
+                  <span>{fotoPreview ? "Ganti Foto" : "Pilih Foto"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePilihFoto}
+                    className="hidden"
+                  />
+                </label>
               </div>
             </div>
 

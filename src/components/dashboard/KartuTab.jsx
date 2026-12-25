@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { supabase } from '../../supabaseClient'
 import {
   CreditCard,
   Search,
@@ -10,8 +11,6 @@ import {
   Users,
   Trophy,
   CheckSquare,
-  Upload,
-  Trash2,
   Download
 } from 'lucide-react'
 
@@ -32,11 +31,11 @@ const sortKategori = (list) => {
 
 const getPosisiLabel = (posisi = '') => {
   const p = String(posisi || '').toLowerCase()
-  if (p === 'kiper') return 'GOALKEEPER / KIPER'
-  if (p === 'anchor') return 'ANCHOR / PEMAIN BELAKANG'
-  if (p === 'flank') return 'FLANK / PEMAIN SAYAP'
-  if (p === 'pivot') return 'PIVOT / PENYERANG'
-  return 'PEMAIN FUTSAL'
+  if (p.includes('kiper') || p.includes('penjaga')) return 'GOALKEEPER / KIPER'
+  if (p.includes('belakang') || p.includes('bek')) return 'DEFENDER / PEMAIN BELAKANG'
+  if (p.includes('gelandang') || p.includes('tengah')) return 'MIDFIELDER / GELANDANG'
+  if (p.includes('penyerang') || p.includes('striker') || p.includes('depan')) return 'FORWARD / PENYERANG'
+  return 'PEMAIN SEPAK BOLA'
 }
 
 const splitNama = (namaLengkap = '') => {
@@ -48,7 +47,6 @@ const splitNama = (namaLengkap = '') => {
   }
 }
 
-// Warna kartu dikunci berdasarkan KATEGORI (bebas warna ungu)
 const getCardTheme = (kategori = '') => {
   const k = String(kategori || '').toLowerCase()
   if (k.includes('12')) {
@@ -114,9 +112,6 @@ const getCardTheme = (kategori = '') => {
   }
 }
 
-const CLUB_NAME = 'BARUDAK FOOTBALL CLUB'
-
-// Helper gambar rounded rectangle di Canvas
 const drawRoundRect = (ctx, x, y, w, h, r) => {
   ctx.beginPath()
   ctx.moveTo(x + r, y)
@@ -131,7 +126,6 @@ const drawRoundRect = (ctx, x, y, w, h, r) => {
   ctx.closePath()
 }
 
-// Helper gambar proporsional CONTAIN (anti-gepeng untuk logo tim)
 const drawImageContain = (ctx, img, x, y, boxW, boxH) => {
   const imgRatio = img.naturalWidth / img.naturalHeight
   const boxRatio = boxW / boxH
@@ -149,7 +143,6 @@ const drawImageContain = (ctx, img, x, y, boxW, boxH) => {
   ctx.drawImage(img, offsetX, offsetY, drawW, drawH)
 }
 
-// Helper gambar proporsional COVER (anti-gepeng untuk foto siswa bulat)
 const drawImageCover = (ctx, img, x, y, boxW, boxH) => {
   const imgRatio = img.naturalWidth / img.naturalHeight
   const boxRatio = boxW / boxH
@@ -169,7 +162,6 @@ const drawImageCover = (ctx, img, x, y, boxW, boxH) => {
   ctx.drawImage(img, sx, sy, sw, sh, x, y, boxW, boxH)
 }
 
-// Helper load image dengan CORS
 const loadImage = (src) =>
   new Promise((resolve) => {
     if (!src) return resolve(null)
@@ -184,46 +176,30 @@ export default function KartuTab({ siswaList = [] }) {
   const [search, setSearch] = useState('')
   const [filterKategori, setFilterKategori] = useState('Semua')
   const [downloadingId, setDownloadingId] = useState(null)
-  const [clubLogo, setClubLogo] = useState(() => {
-    try {
-      return localStorage.getItem('futsal_club_logo') || ''
-    } catch {
-      return ''
-    }
+  const [brand, setBrand] = useState({
+    nama_akademi: 'FOOTBALL ACADEMY BARUDAK FC',
+    logo_url: ''
   })
-  const fileInputRef = useRef(null)
 
-  const handleUploadLogo = (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      alert('Pilih file gambar (PNG / JPG / WEBP).')
-      return
+  // Ambil logo & nama akademi dari tabel pengaturan
+  useEffect(() => {
+    let isMounted = true
+    async function loadBrand() {
+      const { data } = await supabase
+        .from('pengaturan')
+        .select('nama_akademi, logo_url')
+        .eq('id', 1)
+        .single()
+      if (!isMounted || !data) return
+      setBrand({
+        nama_akademi: (data.nama_akademi || 'Football Academy Barudak FC').toUpperCase(),
+        logo_url: data.logo_url || ''
+      })
     }
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = String(reader.result || '')
-      setClubLogo(result)
-      try {
-        localStorage.setItem('futsal_club_logo', result)
-      } catch {
-        alert('Ukuran logo terlalu besar untuk disimpan otomatis, gunakan file lebih kecil.')
-      }
-    }
-    reader.readAsDataURL(file)
-  }
+    loadBrand()
+    return () => { isMounted = false }
+  }, [])
 
-  const handleHapusLogo = () => {
-    setClubLogo('')
-    try {
-      localStorage.removeItem('futsal_club_logo')
-    } catch {
-      // Abaikan
-    }
-    if (fileInputRef.current) fileInputRef.current.value = ''
-  }
-
-  // Fungsi Download 1 ID Card HD (1200x1780 px, anti-pecah & anti-gepeng)
   const handleDownloadCard = async (siswa) => {
     const cardKey = siswa.id || siswa.kode_qr
     setDownloadingId(cardKey)
@@ -231,7 +207,7 @@ export default function KartuTab({ siswaList = [] }) {
     try {
       const W = 600
       const H = 890
-      const SCALE = 2 // Resolusi output HD: 1200 x 1780 px
+      const SCALE = 2
 
       const canvas = document.createElement('canvas')
       canvas.width = W * SCALE
@@ -243,29 +219,25 @@ export default function KartuTab({ siswaList = [] }) {
 
       const theme = getCardTheme(siswa.kategori)
       const { depan, belakang } = splitNama(siswa.nama)
-      const qrData = String(siswa.kode_qr || siswa.id || 'FUTSAL')
-      const noId = qrData.replace('FTS-', '').slice(0, 4)
+      const qrData = String(siswa.kode_qr || siswa.id || 'BARUDAK')
+      const noId = qrData.replace(/^(BRK-|FTS-)/i, '').slice(0, 4)
       const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&data=${encodeURIComponent(
         qrData
       )}`
 
-      // Clip kartu rounded
       drawRoundRect(ctx, 0, 0, W, H, 48)
       ctx.save()
       ctx.clip()
 
-      // Background warna solid
       ctx.fillStyle = theme.hex
       ctx.fillRect(0, 0, W, H)
 
-      // Pita putih tengah penuh sampai bawah
       ctx.fillStyle = '#F1F5F9'
       ctx.fillRect(W * 0.22, 0, W * 0.56, H)
       ctx.fillStyle = '#FFFFFF'
       ctx.fillRect(W * 0.22 - 8, 0, 8, H)
       ctx.fillRect(W * 0.78, 0, 8, H)
 
-      // Garis diagonal dekoratif
       ctx.strokeStyle = 'rgba(255,255,255,0.22)'
       ctx.lineWidth = 5
       for (let i = 0; i < 8; i++) {
@@ -280,7 +252,6 @@ export default function KartuTab({ siswaList = [] }) {
         ctx.stroke()
       }
 
-      // Lingkaran lapangan di belakang QR
       ctx.strokeStyle = `${theme.darkHex}20`
       ctx.lineWidth = 6
       ctx.beginPath()
@@ -294,7 +265,6 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.stroke()
       ctx.setLineDash([])
 
-      // Chevron bawah kiri & kanan
       ctx.fillStyle = 'rgba(255,255,255,0.22)'
       ctx.beginPath()
       ctx.moveTo(0, 490)
@@ -312,7 +282,6 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.closePath()
       ctx.fill()
 
-      // Badge 2026 kiri atas
       drawRoundRect(ctx, 24, 28, 88, 56, 12)
       ctx.fillStyle = '#F59E0B'
       ctx.fill()
@@ -325,13 +294,11 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.textBaseline = 'middle'
       ctx.fillText('2026', 68, 57)
 
-      // Teks KARTU ANGGOTA tengah atas
       ctx.fillStyle = theme.darkHex
       ctx.font = '900 24px system-ui, sans-serif'
       ctx.textAlign = 'center'
       ctx.fillText('KARTU ANGGOTA', W / 2, 58)
 
-      // Bendera Merah Putih kanan atas
       ctx.save()
       drawRoundRect(ctx, 488, 28, 88, 56, 12)
       ctx.clip()
@@ -345,14 +312,12 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.strokeStyle = '#FFFFFF'
       ctx.stroke()
 
-      // Load Logo, QR HD & Foto secara paralel
       const [logoImg, qrImg, fotoImg] = await Promise.all([
-        loadImage(clubLogo),
+        loadImage(brand.logo_url),
         loadImage(qrUrl),
         loadImage(siswa.foto_url)
       ])
 
-      // Kotak Logo Tim tengah (proporsional anti-gepeng)
       drawRoundRect(ctx, W / 2 - 48, 108, 96, 96, 22)
       ctx.fillStyle = logoImg ? '#FFFFFF' : '#F59E0B'
       ctx.fill()
@@ -367,18 +332,16 @@ export default function KartuTab({ siswaList = [] }) {
         ctx.fillText('LOGO', W / 2, 158)
       }
 
-      // Pill nama klub
-      drawRoundRect(ctx, 130, 220, 340, 38, 19)
+      drawRoundRect(ctx, 110, 220, 380, 38, 19)
       ctx.fillStyle = '#FFFFFF'
       ctx.fill()
       ctx.lineWidth = 2
       ctx.strokeStyle = '#E5E7E9'
       ctx.stroke()
       ctx.fillStyle = theme.darkHex
-      ctx.font = '900 18px system-ui, sans-serif'
-      ctx.fillText(CLUB_NAME, W / 2, 240)
+      ctx.font = '900 15px system-ui, sans-serif'
+      ctx.fillText(brand.nama_akademi.slice(0, 32), W / 2, 240)
 
-      // Kotak QR Code Besar
       drawRoundRect(ctx, W / 2 - 144, 276, 288, 288, 32)
       ctx.fillStyle = '#FFFFFF'
       ctx.fill()
@@ -386,12 +349,11 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.strokeStyle = theme.hex
       ctx.stroke()
       if (qrImg) {
-        ctx.imageSmoothingEnabled = false // Agar QR tetap super tajam pixel-perfect
+        ctx.imageSmoothingEnabled = false
         ctx.drawImage(qrImg, W / 2 - 124, 296, 248, 248)
         ctx.imageSmoothingEnabled = true
       }
 
-      // Pill kode QR
       drawRoundRect(ctx, W / 2 - 84, 580, 168, 36, 18)
       ctx.fillStyle = '#FFFFFF'
       ctx.fill()
@@ -402,14 +364,12 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.font = '900 20px monospace'
       ctx.fillText(qrData, W / 2, 599)
 
-      // Panel bawah putih melengkung (tanpa garis border atas biar menyatu mulus)
       ctx.save()
       drawRoundRect(ctx, 0, 640, W, 280, 56)
       ctx.fillStyle = '#FFFFFF'
       ctx.fill()
       ctx.restore()
 
-      // Avatar kiri bawah (proporsional cover anti-gepeng)
       ctx.save()
       ctx.beginPath()
       ctx.arc(82, 718, 46, 0, Math.PI * 2)
@@ -434,7 +394,6 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.font = '800 14px system-ui, sans-serif'
       ctx.fillText('FOTO', 82, 780)
 
-      // Nama & posisi tengah bawah
       ctx.fillStyle = '#6D7588'
       ctx.font = '700 18px system-ui, sans-serif'
       ctx.fillText(depan.toUpperCase(), W / 2, 692)
@@ -442,10 +401,9 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.font = '900 38px system-ui, sans-serif'
       ctx.fillText(belakang.toUpperCase().slice(0, 14), W / 2, 730)
       ctx.fillStyle = '#DC2626'
-      ctx.font = '800 15px system-ui, sans-serif'
+      ctx.font = '800 14px system-ui, sans-serif'
       ctx.fillText(getPosisiLabel(siswa.posisi), W / 2, 762)
 
-      // Badge kategori kanan bawah dengan motif bola futsal
       ctx.save()
       ctx.beginPath()
       ctx.arc(518, 718, 44, 0, Math.PI * 2)
@@ -480,7 +438,6 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.font = '800 14px system-ui, sans-serif'
       ctx.fillText('KELAS', 518, 780)
 
-      // 4 Kotak statistik bawah (bebas ungu, STATUS hijau)
       const stats = [
         { label: 'KODE', value: noId, color: '#E11D48' },
         { label: 'KELAS', value: String(siswa.kategori || '-'), color: '#2563EB' },
@@ -507,7 +464,6 @@ export default function KartuTab({ siswaList = [] }) {
 
       ctx.restore()
 
-      // Download file PNG HD
       const link = document.createElement('a')
       const safeName = String(siswa.nama || 'SISWA')
         .toUpperCase()
@@ -553,7 +509,6 @@ export default function KartuTab({ siswaList = [] }) {
 
   return (
     <div className="space-y-4">
-      {/* CSS Khusus Cetak agar warna, background & corak SVG 100% SAMA dengan layar */}
       <style>{`
         @media print {
           * {
@@ -581,7 +536,7 @@ export default function KartuTab({ siswaList = [] }) {
         }
       `}</style>
 
-      {/* Header (Disembunyikan saat print) */}
+      {/* Header */}
       <div className="print:hidden bg-white rounded-xl border border-[#E5E7E9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
@@ -597,39 +552,12 @@ export default function KartuTab({ siswaList = [] }) {
               </span>
             </div>
             <p className="text-xs text-[#6D7588] mt-0.5">
-              {CLUB_NAME} • Bisa cetak semua atau download PNG HD per kartu.
+              Logo & nama otomatis mengikuti menu Identitas & Logo.
             </p>
           </div>
         </div>
 
         <div className="flex items-center flex-wrap gap-2 shrink-0">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleUploadLogo}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3.5 py-2.5 rounded-lg transition cursor-pointer"
-          >
-            <Upload size={14} />
-            <span>{clubLogo ? 'Ganti Logo' : 'Upload Logo'}</span>
-          </button>
-
-          {clubLogo && (
-            <button
-              type="button"
-              onClick={handleHapusLogo}
-              className="inline-flex items-center justify-center bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold p-2.5 rounded-lg transition cursor-pointer"
-              title="Hapus logo tim"
-            >
-              <Trash2 size={14} />
-            </button>
-          )}
-
           {isFiltering && (
             <button
               type="button"
@@ -653,7 +581,7 @@ export default function KartuTab({ siswaList = [] }) {
         </div>
       </div>
 
-      {/* 3 Ringkasan Mini (Disembunyikan saat print) */}
+      {/* 3 Ringkasan Mini */}
       <div className="print:hidden grid grid-cols-3 gap-2 sm:gap-3">
         <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -698,7 +626,7 @@ export default function KartuTab({ siswaList = [] }) {
         </div>
       </div>
 
-      {/* Filter Cari & Kategori (Disembunyikan saat print) */}
+      {/* Filter Cari & Kategori */}
       <div className="print:hidden bg-white rounded-xl border border-[#E5E7E9] p-3.5 space-y-3">
         <div className="relative">
           <Search
@@ -756,8 +684,8 @@ export default function KartuTab({ siswaList = [] }) {
           {filteredSiswa.map((siswa, idx) => {
             const theme = getCardTheme(siswa.kategori)
             const { depan, belakang } = splitNama(siswa.nama)
-            const qrData = String(siswa.kode_qr || siswa.id || 'FUTSAL')
-            const noId = qrData.replace('FTS-', '').slice(0, 4)
+            const qrData = String(siswa.kode_qr || siswa.id || 'BARUDAK')
+            const noId = qrData.replace(/^(BRK-|FTS-)/i, '').slice(0, 4)
             const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=${encodeURIComponent(
               qrData
             )}`
@@ -765,14 +693,9 @@ export default function KartuTab({ siswaList = [] }) {
 
             return (
               <div key={cardKey || idx} className="flex flex-col items-center gap-2.5">
-                {/* Kartu */}
                 <div className="kartu-print-item relative w-full max-w-[300px] min-h-[445px] mx-auto rounded-3xl overflow-hidden shadow-lg border-2 border-[#E5E7E9] flex flex-col justify-between bg-white">
-                  {/* Background Pita Vertikal + Corak SVG */}
                   <div className={`absolute inset-0 ${theme.bg} overflow-hidden`}>
-                    {/* Pita tengah putih bersih — menempel penuh dari atas sampai bawah */}
                     <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[56%] bg-[#F1F5F9] border-x-4 border-white" />
-
-                    {/* Corak SVG Garis Diagonal, Chevron, & Lingkaran Lapangan */}
                     <svg
                       viewBox="0 0 300 445"
                       className="absolute inset-0 w-full h-full pointer-events-none"
@@ -788,7 +711,6 @@ export default function KartuTab({ siswaList = [] }) {
                         <line x1="-10" y1="210" x2="75" y2="160" />
                         <line x1="-10" y1="240" x2="75" y2="190" />
                       </g>
-
                       <g stroke="#FFFFFF" strokeWidth="2.5" strokeOpacity="0.22">
                         <line x1="225" y1="20" x2="310" y2="70" />
                         <line x1="225" y1="50" x2="310" y2="100" />
@@ -799,77 +721,33 @@ export default function KartuTab({ siswaList = [] }) {
                         <line x1="225" y1="200" x2="310" y2="250" />
                         <line x1="225" y1="230" x2="310" y2="280" />
                       </g>
-
-                      <circle
-                        cx="150"
-                        cy="205"
-                        r="96"
-                        stroke={theme.darkHex}
-                        strokeWidth="3"
-                        strokeOpacity="0.12"
-                      />
-                      <circle
-                        cx="150"
-                        cy="205"
-                        r="68"
-                        stroke={theme.darkHex}
-                        strokeWidth="2"
-                        strokeDasharray="6 6"
-                        strokeOpacity="0.18"
-                      />
-
-                      <path
-                        d="M-10 245 L68 290 L68 320 L-10 275 Z"
-                        fill="#FFFFFF"
-                        fillOpacity="0.22"
-                      />
-                      <path
-                        d="M310 245 L232 290 L232 320 L310 275 Z"
-                        fill="#FFFFFF"
-                        fillOpacity="0.22"
-                      />
-
-                      <g fill="#FFFFFF" fillOpacity="0.3">
-                        <circle cx="20" cy="230" r="2.5" />
-                        <circle cx="32" cy="230" r="2.5" />
-                        <circle cx="44" cy="230" r="2.5" />
-                        <circle cx="256" cy="230" r="2.5" />
-                        <circle cx="268" cy="230" r="2.5" />
-                        <circle cx="280" cy="230" r="2.5" />
-                      </g>
+                      <circle cx="150" cy="205" r="96" stroke={theme.darkHex} strokeWidth="3" strokeOpacity="0.12" />
+                      <circle cx="150" cy="205" r="68" stroke={theme.darkHex} strokeWidth="2" strokeDasharray="6 6" strokeOpacity="0.18" />
+                      <path d="M-10 245 L68 290 L68 320 L-10 275 Z" fill="#FFFFFF" fillOpacity="0.22" />
+                      <path d="M310 245 L232 290 L232 320 L310 275 Z" fill="#FFFFFF" fillOpacity="0.22" />
                     </svg>
                   </div>
 
-                  {/* Baris Atas: Tahun Musim 2026 (Kiri), KARTU ANGGOTA (Tengah Besar), & Bendera (Kanan) */}
+                  {/* Baris Atas */}
                   <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-3.5">
                     <div className="w-11 h-7 bg-amber-500 border-2 border-white shadow-md rounded-md flex items-center justify-center shrink-0">
-                      <span className="text-[10px] font-black text-white leading-none tracking-wide">
-                        2026
-                      </span>
+                      <span className="text-[10px] font-black text-white leading-none tracking-wide">2026</span>
                     </div>
-
-                    <p
-                      className={`flex-1 text-center text-xs font-black tracking-[0.14em] uppercase leading-tight ${theme.text}`}
-                    >
+                    <p className={`flex-1 text-center text-xs font-black tracking-[0.14em] uppercase leading-tight ${theme.text}`}>
                       KARTU ANGGOTA
                     </p>
-
                     <div className="w-11 h-7 rounded-md overflow-hidden border-2 border-white shadow-md flex flex-col shrink-0">
                       <div className="flex-1 bg-red-600" />
                       <div className="flex-1 bg-white" />
                     </div>
                   </div>
 
-                  {/* Area Tengah: Logo Tim + Nama Klub + QR Code Besar */}
+                  {/* Area Tengah */}
                   <div className="relative z-10 flex-1 flex flex-col items-center justify-center pt-1 pb-2.5 px-3">
                     <div className="mb-1.5">
-                      {clubLogo ? (
+                      {brand.logo_url ? (
                         <div className="w-12 h-12 rounded-xl bg-white border-2 border-white shadow-md overflow-hidden flex items-center justify-center p-1 mx-auto">
-                          <img
-                            src={clubLogo}
-                            alt="Logo Tim"
-                            className="w-full h-full object-contain"
-                          />
+                          <img src={brand.logo_url} alt="Logo Tim" className="w-full h-full object-contain" />
                         </div>
                       ) : (
                         <div className="w-11 h-11 rounded-xl bg-amber-500 border-2 border-white shadow-md flex items-center justify-center text-white mx-auto">
@@ -878,144 +756,69 @@ export default function KartuTab({ siswaList = [] }) {
                       )}
                     </div>
 
-                    <p className="mb-2 bg-white px-3 py-1 rounded-full border border-[#E5E7E9] shadow-sm text-[9px] font-black tracking-wider uppercase text-center leading-none">
-                      <span className={theme.text}>{CLUB_NAME}</span>
+                    <p className="mb-2 bg-white px-3 py-1 rounded-full border border-[#E5E7E9] shadow-sm text-[8.5px] font-black tracking-wider uppercase text-center leading-none max-w-[92%] truncate">
+                      <span className={theme.text}>{brand.nama_akademi}</span>
                     </p>
 
-                    <div
-                      className={`w-36 h-36 rounded-2xl bg-white border-4 ${theme.border} shadow-xl p-2 flex items-center justify-center`}
-                    >
-                      <img
-                        src={qrUrl}
-                        alt={`QR ${siswa.nama}`}
-                        className="w-full h-full object-contain"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none'
-                        }}
-                      />
+                    <div className={`w-36 h-36 rounded-2xl bg-white border-4 ${theme.border} shadow-xl p-2 flex items-center justify-center`}>
+                      <img src={qrUrl} alt={`QR ${siswa.nama}`} className="w-full h-full object-contain" loading="lazy" />
                     </div>
-                    <span
-                      className={`mt-2 bg-white ${theme.text} text-[10px] font-mono font-black px-3.5 py-0.5 rounded-full border border-[#E5E7E9] shadow-sm tracking-wider`}
-                    >
+                    <span className={`mt-2 bg-white ${theme.text} text-[10px] font-mono font-black px-3.5 py-0.5 rounded-full border border-[#E5E7E9] shadow-sm tracking-wider`}>
                       {qrData}
                     </span>
                   </div>
 
-                  {/* Panel Bawah Putih Melengkung (Menyatu mulus dengan pita putih tengah) */}
+                  {/* Panel Bawah */}
                   <div className="relative z-20 -mt-2 bg-white pt-4 pb-3.5 px-3 rounded-t-[28px] shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
                     <div className="flex items-center justify-between gap-2">
-                      {/* Kiri: Foto Pemain / Avatar */}
                       <div className="w-14 flex flex-col items-center shrink-0">
-                        <div
-                          className={`w-12 h-12 rounded-full border-2 ${theme.border} overflow-hidden ${theme.bg} text-white flex items-center justify-center font-black text-lg uppercase shadow-sm`}
-                        >
+                        <div className={`w-12 h-12 rounded-full border-2 ${theme.border} overflow-hidden ${theme.bg} text-white flex items-center justify-center font-black text-lg uppercase shadow-sm`}>
                           {siswa.foto_url ? (
-                            <img
-                              src={siswa.foto_url}
-                              alt={siswa.nama}
-                              className="w-full h-full object-cover"
-                            />
+                            <img src={siswa.foto_url} alt={siswa.nama} className="w-full h-full object-cover" />
                           ) : (
                             String(siswa.nama || 'S').charAt(0)
                           )}
                         </div>
-                        <span
-                          className={`text-[7px] font-extrabold ${theme.text} mt-0.5 uppercase tracking-wide`}
-                        >
-                          FOTO
-                        </span>
+                        <span className={`text-[7px] font-extrabold ${theme.text} mt-0.5 uppercase tracking-wide`}>FOTO</span>
                       </div>
 
-                      {/* Tengah: Nama & Posisi */}
                       <div className="flex-1 text-center min-w-0">
-                        <p className="text-[9px] font-bold text-[#6D7588] uppercase tracking-widest truncate">
-                          {depan}
-                        </p>
-                        <h3 className="text-xl font-black text-[#1F2937] uppercase leading-none tracking-tight truncate">
-                          {belakang}
-                        </h3>
+                        <p className="text-[9px] font-bold text-[#6D7588] uppercase tracking-widest truncate">{depan}</p>
+                        <h3 className="text-xl font-black text-[#1F2937] uppercase leading-none tracking-tight truncate">{belakang}</h3>
                         <p className="text-[8px] font-extrabold text-red-600 uppercase tracking-wide mt-1 truncate">
                           {getPosisiLabel(siswa.posisi)}
                         </p>
                       </div>
 
-                      {/* Kanan: Badge Kategori dengan Motif Bola Futsal di Dalam Bulatan */}
                       <div className="w-14 flex flex-col items-center shrink-0">
-                        <div
-                          className={`relative w-11 h-11 rounded-full ${theme.bg} border-2 border-amber-400 text-white flex items-center justify-center shadow-sm overflow-hidden`}
-                        >
-                          <svg
-                            viewBox="0 0 44 44"
-                            className="absolute inset-0 w-full h-full pointer-events-none"
-                            fill="none"
-                          >
-                            <polygon
-                              points="22,12 31.5,18.9 27.9,30 16.1,30 12.5,18.9"
-                              stroke="#FFFFFF"
-                              strokeWidth="1.5"
-                              strokeOpacity="0.35"
-                              fill="#FFFFFF"
-                              fillOpacity="0.14"
-                            />
-                            <line x1="22" y1="0" x2="22" y2="12" stroke="#FFFFFF" strokeWidth="1.4" strokeOpacity="0.35" />
-                            <line x1="44" y1="14" x2="31.5" y2="18.9" stroke="#FFFFFF" strokeWidth="1.4" strokeOpacity="0.35" />
-                            <line x1="36" y1="42" x2="27.9" y2="30" stroke="#FFFFFF" strokeWidth="1.4" strokeOpacity="0.35" />
-                            <line x1="8" y1="42" x2="16.1" y2="30" stroke="#FFFFFF" strokeWidth="1.4" strokeOpacity="0.35" />
-                            <line x1="0" y1="14" x2="12.5" y2="18.9" stroke="#FFFFFF" strokeWidth="1.4" strokeOpacity="0.35" />
-                          </svg>
-                          <span className="relative z-10 text-[11px] font-black drop-shadow-sm">
-                            {siswa.kategori || '-'}
-                          </span>
+                        <div className={`relative w-11 h-11 rounded-full ${theme.bg} border-2 border-amber-400 text-white flex items-center justify-center shadow-sm overflow-hidden`}>
+                          <span className="relative z-10 text-[11px] font-black drop-shadow-sm">{siswa.kategori || '-'}</span>
                         </div>
-                        <span className="text-[7px] font-extrabold text-[#6D7588] mt-0.5 uppercase">
-                          KELAS
-                        </span>
+                        <span className="text-[7px] font-extrabold text-[#6D7588] mt-0.5 uppercase">KELAS</span>
                       </div>
                     </div>
 
-                    {/* Baris 4 Kotak Statistik Warna Solid (Tanpa Ungu, STATUS Hijau) */}
                     <div className="grid grid-cols-4 gap-1 mt-3 text-center">
                       <div className="flex flex-col">
-                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">
-                          KODE
-                        </span>
-                        <div className="bg-rose-600 text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5 truncate px-0.5">
-                          {noId}
-                        </div>
+                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">KODE</span>
+                        <div className="bg-rose-600 text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5 truncate px-0.5">{noId}</div>
                       </div>
-
                       <div className="flex flex-col">
-                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">
-                          KELAS
-                        </span>
-                        <div className="bg-blue-600 text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5 truncate px-0.5">
-                          {siswa.kategori || '-'}
-                        </div>
+                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">KELAS</span>
+                        <div className="bg-blue-600 text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5 truncate px-0.5">{siswa.kategori || '-'}</div>
                       </div>
-
                       <div className="flex flex-col">
-                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">
-                          GENDER
-                        </span>
-                        <div className="bg-amber-500 text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5">
-                          {siswa.jenis_kelamin === 'P' ? 'P' : 'L'}
-                        </div>
+                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">GENDER</span>
+                        <div className="bg-amber-500 text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5">{siswa.jenis_kelamin === 'P' ? 'P' : 'L'}</div>
                       </div>
-
                       <div className="flex flex-col">
-                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">
-                          STATUS
-                        </span>
-                        <div className="bg-[#00AA5B] text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5">
-                          AKTIF
-                        </div>
+                        <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">STATUS</span>
+                        <div className="bg-[#00AA5B] text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5">AKTIF</div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Tombol Download PNG HD per Kartu (disembunyikan saat print) */}
                 <button
                   type="button"
                   onClick={() => handleDownloadCard(siswa)}
@@ -1023,9 +826,7 @@ export default function KartuTab({ siswaList = [] }) {
                   className={`print:hidden w-full max-w-[300px] inline-flex items-center justify-center gap-1.5 ${theme.bg} hover:opacity-90 disabled:opacity-60 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition cursor-pointer shadow-sm`}
                 >
                   <Download size={14} />
-                  <span>
-                    {downloadingId === cardKey ? 'Menyiapkan HD...' : 'Download Kartu (HD)'}
-                  </span>
+                  <span>{downloadingId === cardKey ? 'Menyiapkan HD...' : 'Download Kartu (HD)'}</span>
                 </button>
               </div>
             )

@@ -17,6 +17,7 @@ import {
   MapPin,
   ChevronRight,
   UserPlus,
+  Shield,
 } from "lucide-react";
 
 const FEATURES = [
@@ -222,6 +223,12 @@ export default function LandingPage() {
               <span>Daftar</span>
             </Link>
             <Link
+              to="/formasi"
+              className="hidden sm:inline-flex items-center text-xs font-medium text-[#6D7588] hover:text-[#00AA5B] px-3 py-1.5 transition"
+            >
+              Formasi Tim
+            </Link>
+            <Link
               to="/cek"
               className="hidden sm:inline-flex items-center text-xs font-medium text-[#6D7588] hover:text-[#00AA5B] px-3 py-1.5 transition"
             >
@@ -266,6 +273,13 @@ export default function LandingPage() {
             >
               <UserPlus size={17} />
               Daftar Siswa Baru
+            </Link>
+            <Link
+              to="/formasi"
+              className="inline-flex items-center justify-center gap-2 bg-white text-[#1F2937] border border-slate-300 text-sm font-medium px-5 py-2.5 rounded-xl hover:bg-slate-50 transition"
+            >
+              <Shield size={17} className="text-[#00AA5B]" />
+              Formasi Tim
             </Link>
             <Link
               to="/cek"
@@ -395,9 +409,10 @@ export default function LandingPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {categories.map((kat, i) => (
-            <div
+            <Link
               key={i}
-              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-2.5"
+              to="/formasi"
+              className="bg-white border border-slate-200 hover:border-[#00AA5B] rounded-xl p-4 flex flex-col justify-between space-y-2.5 transition"
             >
               <div>
                 <span className="inline-block bg-[#00AA5B] text-white text-[11px] font-medium px-2.5 py-0.5 rounded-md">
@@ -411,10 +426,10 @@ export default function LandingPage() {
                 </p>
               </div>
               <div className="pt-2 border-t border-slate-100 flex items-center text-[11px] font-medium text-[#00AA5B]">
-                <span>Kartu QR Khusus Kategori</span>
+                <span>Lihat Formasi Tim</span>
                 <ChevronRight size={13} className="ml-auto" />
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </section>

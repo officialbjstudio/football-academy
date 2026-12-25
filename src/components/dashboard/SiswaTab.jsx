@@ -275,11 +275,19 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm uppercase shrink-0 ${getAvatarColor(
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm uppercase shrink-0 overflow-hidden ${getAvatarColor(
                         siswa.nama
                       )}`}
                     >
-                      {siswa.nama?.charAt(0) || 'S'}
+                      {siswa.foto_url ? (
+                        <img
+                          src={siswa.foto_url}
+                          alt={siswa.nama}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        siswa.nama?.charAt(0) || 'S'
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-extrabold text-[#212121] truncate">
@@ -362,11 +370,19 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-xs uppercase shrink-0 ${getAvatarColor(
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-xs uppercase shrink-0 overflow-hidden ${getAvatarColor(
                               siswa.nama
                             )}`}
                           >
-                            {siswa.nama?.charAt(0) || 'S'}
+                            {siswa.foto_url ? (
+                              <img
+                                src={siswa.foto_url}
+                                alt={siswa.nama}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              siswa.nama?.charAt(0) || 'S'
+                            )}
                           </div>
                           <div>
                             <p className="font-bold text-[#212121] leading-tight">
