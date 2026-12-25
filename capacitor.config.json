@@ -1,0 +1,9 @@
+{
+  "appId": "com.footballacademy.app",
+  "appName": "Football Academy",
+  "webDir": "dist",
+  "server": {
+    "url": "https://football-academy-barudakfc.vercel.app",
+    "cleartext": false
+  }
+}

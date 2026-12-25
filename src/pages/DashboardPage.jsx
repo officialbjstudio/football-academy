@@ -9,6 +9,8 @@ import ScannerTab from '../components/dashboard/ScannerTab'
 import RekapTab from '../components/dashboard/RekapTab'
 import AkunTab from '../components/dashboard/AkunTab'
 import JadwalTab from '../components/dashboard/JadwalTab'
+import FormasiTab from '../components/dashboard/FormasiTab'
+import EvaluasiTab from '../components/dashboard/EvaluasiTab'
 import IuranTab from '../components/dashboard/IuranTab'
 import KartuTab from '../components/dashboard/KartuTab'
 import LaporanTab from '../components/dashboard/LaporanTab'
@@ -134,6 +136,8 @@ export default function DashboardPage({ session }) {
     rekap: 'Rekap Absensi',
     akun: 'Akun',
     jadwal: 'Jadwal Latihan',
+    formasi: 'Formasi Tim',
+    evaluasi: 'Evaluasi Kelas',
     iuran: 'Iuran SPP',
     kartu: 'Cetak Kartu',
     master: 'Master Data',
@@ -232,6 +236,10 @@ export default function DashboardPage({ session }) {
           {activeTab === 'rekap' && <RekapTab rekapList={rekapList} />}
           {activeTab === 'akun' && <AkunTab session={session} />}
           {activeTab === 'jadwal' && <JadwalTab />}
+          {activeTab === 'formasi' && <FormasiTab siswaList={siswaList} />}
+          {activeTab === 'evaluasi' && (
+            <EvaluasiTab siswaList={siswaList} onRefresh={fetchAllData} />
+          )}
           {activeTab === 'iuran' && <IuranTab siswaList={siswaList} />}
           {activeTab === 'kartu' && <KartuTab siswaList={siswaList} />}
           {activeTab === 'master' && <MasterDataTab />}

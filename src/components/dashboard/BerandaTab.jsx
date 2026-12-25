@@ -13,7 +13,11 @@ import {
   CheckCircle2,
   ArrowRight,
   Trophy,
-  Settings
+  Settings,
+  Shield,
+  Award,
+  Database,
+  User
 } from 'lucide-react'
 
 const AVATAR_COLORS = [
@@ -76,10 +80,14 @@ export default function BerandaTab({
     { id: 'scan', label: 'Scan QR', icon: QrCode, color: 'bg-[#00AA5B] text-white' },
     { id: 'rekap', label: 'Rekap', icon: ClipboardList, color: 'bg-indigo-600 text-white' },
     { id: 'jadwal', label: 'Jadwal', icon: CalendarDays, color: 'bg-amber-500 text-white' },
+    { id: 'formasi', label: 'Formasi Tim', icon: Shield, color: 'bg-emerald-600 text-white' },
+    { id: 'evaluasi', label: 'Evaluasi', icon: Award, color: 'bg-orange-500 text-white' },
     { id: 'iuran', label: 'Iuran SPP', icon: Wallet, color: 'bg-teal-600 text-white' },
     { id: 'kartu', label: 'Cetak Kartu', icon: CreditCard, color: 'bg-purple-600 text-white' },
+    { id: 'master', label: 'Master Data', icon: Database, color: 'bg-cyan-600 text-white' },
     { id: 'laporan', label: 'Laporan', icon: BarChart3, color: 'bg-rose-600 text-white' },
-    { id: 'akun', label: 'Akun', icon: Settings, color: 'bg-[#212121] text-white' }
+    { id: 'pengaturan', label: 'Identitas', icon: Settings, color: 'bg-slate-700 text-white' },
+    { id: 'akun', label: 'Akun', icon: User, color: 'bg-[#212121] text-white' }
   ]
 
   return (
@@ -98,7 +106,7 @@ export default function BerandaTab({
               Halo, Coach {namaPelatih}!
             </h2>
             <p className="text-xs text-white/90 mt-0.5">
-              Siap kelola absensi latihan futsal hari ini?
+              Siap kelola absensi latihan sepak bola hari ini?
             </p>
           </div>
         </div>
@@ -112,7 +120,7 @@ export default function BerandaTab({
         </button>
       </div>
 
-      {/* 3 Ringkasan Mini: Tumpuk rapi di HP (ga kepotong), menyamping di Desktop */}
+      {/* 3 Ringkasan Mini */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -161,7 +169,9 @@ export default function BerandaTab({
       <div className="bg-white rounded-xl border border-[#E5E7E9] p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-extrabold text-[#212121]">Akses Cepat</h3>
-          <span className="text-[11px] font-bold text-[#6D7588]">8 Layanan</span>
+          <span className="text-[11px] font-bold text-[#6D7588]">
+            {shortcutMenus.length} Layanan
+          </span>
         </div>
 
         <div className="grid grid-cols-4 gap-2.5 sm:gap-3">

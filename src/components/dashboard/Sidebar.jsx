@@ -12,7 +12,9 @@ import {
   CreditCard,
   BarChart3,
   Database,
-  Settings
+  Settings,
+  Award,
+  Shield
 } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 
@@ -29,6 +31,8 @@ const menuGroups = [
     title: 'Operasional',
     items: [
       { id: 'jadwal', label: 'Jadwal Latihan', icon: Calendar },
+      { id: 'formasi', label: 'Formasi Tim', icon: Shield },
+      { id: 'evaluasi', label: 'Evaluasi Kelas', icon: Award },
       { id: 'iuran', label: 'Iuran SPP', icon: Wallet },
       { id: 'kartu', label: 'Cetak Kartu', icon: CreditCard },
       { id: 'master', label: 'Master Data', icon: Database }

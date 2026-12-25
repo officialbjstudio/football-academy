@@ -7,6 +7,7 @@ import DashboardPage from "./pages/DashboardPage";
 import CekSiswaPage from "./pages/CekSiswaPage";
 import DaftarPage from "./pages/DaftarPage";
 import FormasiPage from "./pages/FormasiPage";
+import KartuPemainPage from "./pages/KartuPemainPage";
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage session={session} />} />
         <Route path="/cek" element={<CekSiswaPage />} />
+        <Route path="/kartu/:kode" element={<KartuPemainPage />} />
         <Route path="/daftar" element={<DaftarPage />} />
         <Route path="/formasi" element={<FormasiPage />} />
         <Route
