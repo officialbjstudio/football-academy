@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../supabaseClient'
 import {
   ArrowLeft,
@@ -9,15 +9,25 @@ import {
   Phone,
   MapPin,
   RefreshCw,
-  Shield
+  Shield,
+  Camera,
+  Trash2
 } from 'lucide-react'
 
 const DEFAULT_POSISI = ['Kiper', 'Pemain Belakang', 'Gelandang', 'Penyerang', 'Belum Ditentukan']
+
+// Sesuaikan nama bucket ini dengan nama bucket foto di Supabase Storage kamu
+const STORAGE_BUCKET = 'siswa'
 
 export default function SiswaForm({ initialData, kategoriList = [], onSaved, onCancel }) {
   const isEdit = Boolean(initialData?.id)
   const [loading, setLoading] = useState(false)
   const [posisiList, setPosisiList] = useState(DEFAULT_POSISI)
+
+  const fileInputRef = useRef(null)
+  const [fotoFile, setFotoFile] = useState(null)
+  const [fotoPreview, setFotoPreview] = useState(initialData?.foto_url || '')
+  const [hapusFoto, setHapusFoto] = useState(false)
 
   const [form, setForm] = useState({
     nama: initialData?.nama || '',
@@ -65,11 +75,68 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
     return `BRK-${random}`
   }
 
+  const handlePilihFoto = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      alert('Pilih file gambar (JPG, PNG, atau WEBP).')
+      return
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      alert('Ukuran foto maksimal 2MB.')
+      return
+    }
+
+    setFotoFile(file)
+    setHapusFoto(false)
+    setFotoPreview(URL.createObjectURL(file))
+  }
+
+  const handleHapusFoto = () => {
+    setFotoFile(null)
+    setFotoPreview('')
+    setHapusFoto(true)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.nama.trim()) return
 
     setLoading(true)
+
+    let finalFotoUrl = initialData?.foto_url || null
+
+    if (hapusFoto) {
+      finalFotoUrl = null
+    }
+
+    if (fotoFile) {
+      const ext = fotoFile.name.split('.').pop() || 'jpg'
+      const fileName = `siswa-${Date.now()}-${Math.floor(Math.random() * 1000)}.${ext}`
+
+      const { error: uploadError } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(fileName, fotoFile, {
+          cacheControl: '3600',
+          upsert: true
+        })
+
+      if (uploadError) {
+        setLoading(false)
+        alert('Gagal mengunggah foto: ' + uploadError.message)
+        return
+      }
+
+      const { data: urlData } = supabase.storage
+        .from(STORAGE_BUCKET)
+        .getPublicUrl(fileName)
+
+      finalFotoUrl = urlData?.publicUrl || null
+    }
+
     const payload = {
       nama: form.nama.trim(),
       kode_qr: form.kode_qr.trim() || generateKodeQR(),
@@ -80,7 +147,8 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
       nama_ortu: form.nama_ortu.trim() || null,
       no_hp_ortu: form.no_hp_ortu.trim() || null,
       no_wa_ortu: form.no_hp_ortu.trim() || null,
-      alamat: form.alamat.trim() || null
+      alamat: form.alamat.trim() || null,
+      foto_url: finalFotoUrl
     }
 
     const { error } = isEdit
@@ -124,7 +192,7 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
               </span>
             </div>
             <p className="text-xs text-[#6D7588] truncate">
-              Lengkapi identitas pemain dan kontak orang tua / wali.
+              Lengkapi identitas pemain, foto profil, dan kontak orang tua / wali.
             </p>
           </div>
         </div>
@@ -141,6 +209,56 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
             <p className="text-[11px] text-[#6D7588]">
               Data utama profil siswa dan kartu QR absensi.
             </p>
+          </div>
+        </div>
+
+        {/* Upload / Edit Foto Profil */}
+        <div className="flex items-center gap-4 p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7E9]">
+          <div className="w-16 h-16 rounded-2xl bg-[#00AA5B] text-white flex items-center justify-center font-extrabold text-xl uppercase overflow-hidden shrink-0 border-2 border-white shadow-sm">
+            {fotoPreview ? (
+              <img
+                src={fotoPreview}
+                alt="Preview Foto"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              form.nama?.charAt(0) || <User size={24} />
+            )}
+          </div>
+
+          <div className="space-y-1.5 min-w-0">
+            <p className="text-xs font-extrabold text-[#212121]">Foto Profil Siswa</p>
+            <p className="text-[11px] text-[#6D7588]">
+              Format JPG/PNG, maksimal 2MB.
+            </p>
+            <div className="flex items-center flex-wrap gap-1.5 pt-0.5">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePilihFoto}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 bg-[#00AA5B] hover:bg-[#009450] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition cursor-pointer"
+              >
+                <Camera size={13} />
+                <span>{fotoPreview ? 'Ganti Foto' : 'Pilih Foto'}</span>
+              </button>
+
+              {fotoPreview && (
+                <button
+                  type="button"
+                  onClick={handleHapusFoto}
+                  className="inline-flex items-center gap-1 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition cursor-pointer"
+                >
+                  <Trash2 size={13} />
+                  <span>Hapus</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

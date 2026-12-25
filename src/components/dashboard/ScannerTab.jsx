@@ -12,7 +12,8 @@ import {
   Tag,
   Search,
   UserCheck,
-  Keyboard
+  Keyboard,
+  X
 } from 'lucide-react'
 
 const AVATAR_COLORS = [
@@ -49,6 +50,58 @@ const formatJam = (createdAt) => {
   })
 }
 
+const getLocalToday = () => {
+  const now = new Date()
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')
+  ].join('-')
+}
+
+// Efek suara menggunakan Web Audio API (tanpa perlu file mp3)
+const playSound = (type) => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+
+    const playTone = (freq, startOffset, duration, waveType = 'sine', gainVal = 0.25) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = waveType
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset)
+      gain.gain.setValueAtTime(gainVal, ctx.currentTime + startOffset)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(ctx.currentTime + startOffset)
+      osc.stop(ctx.currentTime + startOffset + duration)
+    }
+
+    if (type === 'success') {
+      // Nada naik ceria: Ding-Dong
+      playTone(587.33, 0, 0.14, 'sine', 0.3) // D5
+      playTone(880, 0.13, 0.22, 'sine', 0.3) // A5
+    } else if (type === 'info') {
+      // Sudah absen: Bip-Bip datar
+      playTone(440, 0, 0.1, 'triangle', 0.25)
+      playTone(440, 0.14, 0.1, 'triangle', 0.25)
+    } else {
+      // Gagal / QR tidak dikenal: Buzz rendah
+      playTone(220, 0, 0.25, 'sawtooth', 0.18)
+      playTone(170, 0.15, 0.25, 'sawtooth', 0.18)
+    }
+
+    // Tutup context setelah suara selesai
+    setTimeout(() => {
+      if (ctx.state !== 'closed') ctx.close().catch(() => {})
+    }, 800)
+  } catch {
+    // Abaikan jika browser/perangkat memblokir audio otomatis
+  }
+}
+
 export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }) {
   const [mode, setMode] = useState('camera') // 'camera' | 'manual'
   const [isScanning, setIsScanning] = useState(false)
@@ -56,16 +109,15 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
   const [loading, setLoading] = useState(false)
   const [notif, setNotif] = useState(null) // { type, title, message, time, kategori }
 
-  // State internal cadangan (kalau props dari parent kosong / 0)
+  // State internal cadangan
   const [localSiswa, setLocalSiswa] = useState([])
   const [localRekap, setLocalRekap] = useState([])
 
   const scannerRef = useRef(null)
   const lastScanRef = useRef({ code: '', time: 0 })
   const notifTimerRef = useRef(null)
-  const today = new Date().toISOString().split('T')[0]
+  const today = getLocalToday()
 
-  // Fetch langsung dari Supabase supaya angka Total Siswa & Hadir tidak pernah 0
   const fetchLocalData = useCallback(async () => {
     const [siswaRes, absenRes] = await Promise.all([
       supabase.from('siswa').select('*').order('nama', { ascending: true }),
@@ -85,14 +137,40 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
   }, [today])
 
   useEffect(() => {
-    fetchLocalData()
-  }, [fetchLocalData])
+    let isMounted = true
 
-  // Pakai data dari props jika ada, kalau kosong pakai data lokal dari Supabase
+    async function loadInitial() {
+      const [siswaRes, absenRes] = await Promise.all([
+        supabase.from('siswa').select('*').order('nama', { ascending: true }),
+        supabase
+          .from('absensi')
+          .select('*, siswa(id, nama, kategori, kode_qr)')
+          .eq('tanggal', today)
+          .order('created_at', { ascending: false })
+      ])
+
+      if (!isMounted) return
+      if (!siswaRes.error && siswaRes.data) {
+        setLocalSiswa(siswaRes.data)
+      }
+      if (!absenRes.error && absenRes.data) {
+        setLocalRekap(absenRes.data)
+      }
+    }
+
+    loadInitial()
+
+    return () => {
+      isMounted = false
+    }
+  }, [today])
+
   const activeSiswaList = siswaList.length > 0 ? siswaList : localSiswa
 
   const hadirHariIni = useMemo(() => {
-    const fromProps = rekapList.filter((item) => item.tanggal === today)
+    const fromProps = rekapList.filter(
+      (item) => String(item.tanggal || '').slice(0, 10) === today
+    )
     return fromProps.length > 0 ? fromProps : localRekap
   }, [rekapList, localRekap, today])
 
@@ -102,6 +180,7 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
   }
 
   const showNotif = (type, title, message, kategori = '') => {
+    playSound(type)
     if (notifTimerRef.current) clearTimeout(notifTimerRef.current)
     const nowTime = new Date().toLocaleTimeString('id-ID', {
       hour: '2-digit',
@@ -110,7 +189,7 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
     setNotif({ type, title, message, time: nowTime, kategori })
     notifTimerRef.current = setTimeout(() => {
       setNotif(null)
-    }, 3000)
+    }, 3500)
   }
 
   useEffect(() => {
@@ -123,19 +202,17 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
     const code = (rawCode || '').trim()
     if (!code) return
 
-    // Cegah double scan beruntun dari kamera dalam 3 detik
+    // Cegah double scan beruntun dari kamera dalam 4 detik
     const now = Date.now()
-    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 3000) {
+    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 4000) {
       return
     }
     lastScanRef.current = { code, time: now }
 
-    // 1. Cari di activeSiswaList dulu
     let siswa = activeSiswaList.find(
       (s) => s.kode_qr?.trim().toLowerCase() === code.toLowerCase() || String(s.id) === code
     )
 
-    // 2. Fallback: cari langsung ke Supabase jika belum ada di state
     if (!siswa) {
       const { data, error: fetchErr } = await supabase
         .from('siswa')
@@ -163,7 +240,7 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
       showNotif(
         'info',
         'Sudah Tercatat Hadir',
-        `${siswa.nama} sudah scan pada pukul ${jamTadi} WIB hari ini.`,
+        `${siswa.nama} sudah absen pukul ${jamTadi} WIB.`,
         siswa.kategori
       )
       return
@@ -185,12 +262,7 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
     }
 
     setKodeInput('')
-    showNotif(
-      'success',
-      'Berhasil Hadir!',
-      siswa.nama,
-      siswa.kategori
-    )
+    showNotif('success', 'Berhasil Hadir!', siswa.nama, siswa.kategori)
     fetchLocalData()
     if (onRefresh) onRefresh()
   }
@@ -225,7 +297,7 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
       showNotif(
         'error',
         'Kamera Terblokir',
-        'Izinkan akses kamera di browser atau gunakan mode Manual.'
+        'Izinkan akses kamera di aplikasi atau gunakan mode Manual.'
       )
       setIsScanning(false)
     }
@@ -248,116 +320,91 @@ export default function ScannerTab({ siswaList = [], rekapList = [], onRefresh }
   const notifTheme =
     notif?.type === 'success'
       ? {
-          ring: 'bg-[#E6F7EF]',
+          wrap: 'border-[#00AA5B] bg-white',
           iconBg: 'bg-[#00AA5B]',
           titleColor: 'text-[#008748]',
-          btnBg: 'bg-[#00AA5B] hover:bg-[#009450]',
-          bar: 'bg-[#00AA5B]',
-          badge: 'bg-[#E6F7EF] text-[#008748]',
-          btnText: 'OK, Lanjut Scan'
+          bar: 'bg-[#00AA5B]'
         }
       : notif?.type === 'info'
         ? {
-            ring: 'bg-blue-50',
+            wrap: 'border-blue-600 bg-white',
             iconBg: 'bg-blue-600',
             titleColor: 'text-blue-700',
-            btnBg: 'bg-blue-600 hover:bg-blue-700',
-            bar: 'bg-blue-600',
-            badge: 'bg-blue-50 text-blue-700',
-            btnText: 'Mengerti'
+            bar: 'bg-blue-600'
           }
         : {
-            ring: 'bg-rose-50',
+            wrap: 'border-rose-600 bg-white',
             iconBg: 'bg-rose-600',
             titleColor: 'text-rose-700',
-            btnBg: 'bg-rose-600 hover:bg-rose-700',
-            bar: 'bg-rose-600',
-            badge: 'bg-rose-50 text-rose-700',
-            btnText: 'Coba Lagi'
+            bar: 'bg-rose-600'
           }
 
   return (
     <div className="space-y-4">
-      {/* Animasi Popup Card Tengah */}
       <style>{`
-        @keyframes popIn {
-          0% { opacity: 0; transform: scale(0.75); }
-          70% { transform: scale(1.04); }
-          100% { opacity: 1; transform: scale(1); }
+        @keyframes slideDown {
+          0% { opacity: 0; transform: translateY(-16px) scale(0.96); }
+          100% { opacity: 1; transform: translateY(0) scale(1); }
         }
         @keyframes shrinkBar {
           from { width: 100%; }
           to { width: 0%; }
         }
-        .animate-pop-in {
-          animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        .animate-slide-down {
+          animation: slideDown 0.22s ease-out forwards;
         }
         .animate-shrink-bar {
-          animation: shrinkBar 3s linear forwards;
+          animation: shrinkBar 3.5s linear forwards;
         }
       `}</style>
 
-      {/* Center Floating Modal Card dengan Animasi */}
+      {/* Toast Notifikasi Atas (Tidak Menutupi Kamera) */}
       {notif && (
-        <div
-          onClick={closeNotif}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]"
-        >
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm">
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="animate-pop-in relative w-full max-w-[300px] bg-white rounded-3xl shadow-2xl overflow-hidden text-center"
+            className={`animate-slide-down rounded-2xl border-l-4 shadow-xl overflow-hidden ${notifTheme.wrap}`}
           >
-            <div className="p-6 pb-5 flex flex-col items-center">
+            <div className="p-3.5 flex items-center gap-3">
               <div
-                className={`relative w-20 h-20 rounded-full flex items-center justify-center mb-3.5 ${notifTheme.ring}`}
+                className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 ${notifTheme.iconBg}`}
               >
-                {notif.type === 'success' && (
-                  <span className="absolute inset-0 rounded-full bg-[#00AA5B]/25 animate-ping" />
+                {notif.type === 'success' ? (
+                  <CheckCircle2 size={22} />
+                ) : notif.type === 'info' ? (
+                  <UserCheck size={20} />
+                ) : (
+                  <AlertCircle size={20} />
                 )}
-                <div
-                  className={`relative w-14 h-14 rounded-full text-white flex items-center justify-center shadow-lg ${notifTheme.iconBg}`}
-                >
-                  {notif.type === 'success' ? (
-                    <CheckCircle2 size={32} strokeWidth={2.5} />
-                  ) : notif.type === 'info' ? (
-                    <UserCheck size={30} strokeWidth={2.5} />
-                  ) : (
-                    <AlertCircle size={30} strokeWidth={2.5} />
-                  )}
-                </div>
               </div>
 
-              <h3 className={`text-lg font-black tracking-tight ${notifTheme.titleColor}`}>
-                {notif.title}
-              </h3>
-
-              <p className="text-sm font-extrabold text-[#1F2937] mt-1 leading-snug">
-                {notif.message}
-              </p>
-
-              <div className="flex items-center justify-center gap-1.5 mt-2.5">
-                {notif.kategori && (
-                  <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${notifTheme.badge}`}
-                  >
-                    <Tag size={10} /> {notif.kategori}
+              <div className="flex-1 min-w-0">
+                <p className={`text-xs font-extrabold leading-tight ${notifTheme.titleColor}`}>
+                  {notif.title}
+                </p>
+                <p className="text-sm font-bold text-[#1F2937] truncate mt-0.5">
+                  {notif.message}
+                </p>
+                <div className="flex items-center gap-1.5 mt-1">
+                  {notif.kategori && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#F0F3F7] text-[#374151] px-2 py-0.5 rounded-full">
+                      <Tag size={9} /> {notif.kategori}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#6D7588]">
+                    <Clock size={9} /> {notif.time} WIB
                   </span>
-                )}
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#F0F3F7] text-[#6D7588] px-2.5 py-0.5 rounded-full">
-                  <Clock size={10} /> {notif.time} WIB
-                </span>
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={closeNotif}
-                className={`mt-5 w-full text-white text-xs font-bold py-2.5 rounded-xl transition cursor-pointer shadow-sm ${notifTheme.btnBg}`}
+                className="p-1.5 text-[#9FA6B2] hover:text-[#1F2937] rounded-lg cursor-pointer shrink-0"
               >
-                {notifTheme.btnText}
+                <X size={16} />
               </button>
             </div>
-
-            <div className="h-1.5 w-full bg-[#F0F3F7]">
+            <div className="h-1 w-full bg-[#F0F3F7]">
               <div className={`h-full animate-shrink-bar ${notifTheme.bar}`} />
             </div>
           </div>
