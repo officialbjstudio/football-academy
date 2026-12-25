@@ -62,9 +62,16 @@ export default function BerandaTab({
 }) {
   const email = session?.user?.email || ''
   const namaPelatih = email ? email.split('@')[0] : 'Pelatih'
-  const today = new Date().toISOString().split('T')[0]
 
-  const tanggalHariIni = new Date().toLocaleDateString('id-ID', {
+  // Gunakan waktu lokal perangkat (WIB) agar tidak selisih 7 jam seperti UTC/toISOString()
+  const now = new Date()
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')
+  ].join('-')
+
+  const tanggalHariIni = now.toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -72,7 +79,10 @@ export default function BerandaTab({
   })
 
   const hadirHariIni = useMemo(() => {
-    return rekapList.filter((item) => item.tanggal === today)
+    return rekapList.filter((item) => {
+      const tgl = String(item.tanggal || '').slice(0, 10)
+      return tgl === today
+    })
   }, [rekapList, today])
 
   const shortcutMenus = [
