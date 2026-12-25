@@ -25,7 +25,6 @@ export default function DashboardPage({ session }) {
       return 'beranda'
     }
   })
-  const [absenHariIni, setAbsenHariIni] = useState([])
   const [siswaList, setSiswaList] = useState([])
   const [rekapList, setRekapList] = useState([])
   const [brand, setBrand] = useState({
@@ -66,14 +65,7 @@ export default function DashboardPage({ session }) {
   }, [activeTab])
 
   const fetchAllData = useCallback(async () => {
-    const today = new Date().toISOString().split('T')[0]
-
-    const [{ data: hariIni }, { data: siswa }, { data: rekap }] = await Promise.all([
-      supabase
-        .from('absensi')
-        .select('*, siswa(nama, kode_qr, kategori)')
-        .eq('tanggal', today)
-        .order('created_at', { ascending: false }),
+    const [{ data: siswa }, { data: rekap }] = await Promise.all([
       supabase.from('siswa').select('*').order('created_at', { ascending: false }),
       supabase
         .from('absensi')
@@ -82,7 +74,6 @@ export default function DashboardPage({ session }) {
         .limit(50)
     ])
 
-    if (hariIni) setAbsenHariIni(hariIni)
     if (siswa) setSiswaList(siswa)
     if (rekap) setRekapList(rekap)
   }, [])
@@ -91,14 +82,7 @@ export default function DashboardPage({ session }) {
     let isMounted = true
 
     async function loadInitial() {
-      const today = new Date().toISOString().split('T')[0]
-
-      const [{ data: hariIni }, { data: siswa }, { data: rekap }] = await Promise.all([
-        supabase
-          .from('absensi')
-          .select('*, siswa(nama, kode_qr, kategori)')
-          .eq('tanggal', today)
-          .order('created_at', { ascending: false }),
+      const [{ data: siswa }, { data: rekap }] = await Promise.all([
         supabase.from('siswa').select('*').order('created_at', { ascending: false }),
         supabase
           .from('absensi')
@@ -108,7 +92,6 @@ export default function DashboardPage({ session }) {
       ])
 
       if (!isMounted) return
-      if (hariIni) setAbsenHariIni(hariIni)
       if (siswa) setSiswaList(siswa)
       if (rekap) setRekapList(rekap)
     }
@@ -153,7 +136,7 @@ export default function DashboardPage({ session }) {
       {/* KONTEN UTAMA */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="bg-[#00AA5B] md:bg-white text-white md:text-[#212121] border-b border-[#009450] md:border-[#E5E7E9] h-16 px-4 md:px-6 flex justify-between items-center sticky top-0 z-20">
+        <header className="bg-[#00AA5B] md:bg-white text-white md:text-[#212121] border-b border-[#009450] md:border-[#E5E7E9] h-16 px-4 md:px-6 flex justify-between items-center sticky top-0 z-30">
           {/* Kiri: Brand / Judul */}
           <div className="flex items-center gap-3 min-w-0">
             <div className="md:hidden w-9 h-9 bg-white text-[#00AA5B] rounded-xl flex items-center justify-center overflow-hidden shrink-0">
@@ -213,12 +196,13 @@ export default function DashboardPage({ session }) {
           </div>
         </header>
 
-        <main className="p-3.5 md:p-6 flex-1 pb-24 md:pb-8 max-w-5xl w-full mx-auto">
+        <main className="p-3.5 md:p-6 flex-1 pb-28 md:pb-8 max-w-5xl w-full mx-auto">
           {activeTab === 'beranda' && (
             <BerandaTab
               siswaList={siswaList}
-              absenHariIni={absenHariIni}
+              rekapList={rekapList}
               onNavigate={setActiveTab}
+              session={session}
             />
           )}
           {activeTab === 'siswa' && (
@@ -250,8 +234,11 @@ export default function DashboardPage({ session }) {
         </main>
       </div>
 
-      {/* BOTTOM BAR MOBILE */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E5E7E9] flex items-center justify-around px-1 py-1.5 z-20">
+      {/* BOTTOM BAR MOBILE (FIXED TERKUNCI) */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-[#E5E7E9] flex items-center justify-around px-1 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] select-none will-change-transform"
+        style={{ transform: 'translateZ(0)' }}
+      >
         <button
           onClick={() => setActiveTab('beranda')}
           className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold w-14 py-1 cursor-pointer ${
@@ -274,7 +261,7 @@ export default function DashboardPage({ session }) {
 
         <button
           onClick={() => setActiveTab('scan')}
-          className="-mt-6 w-13 h-13 bg-[#00AA5B] text-white rounded-full border-4 border-[#F0F3F7] flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+          className="-mt-6 w-13 h-13 bg-[#00AA5B] text-white rounded-full border-4 border-[#F0F3F7] flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 shadow-sm"
           title="Scan QR"
         >
           <QrCode size={22} />
