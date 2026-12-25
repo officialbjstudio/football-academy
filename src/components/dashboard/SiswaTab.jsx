@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../../supabaseClient'
 import {
   Users,
@@ -15,7 +15,6 @@ import {
   Filter
 } from 'lucide-react'
 import SiswaForm from './siswa/SiswaForm'
-import KategoriManager from './siswa/KategoriManager'
 
 // Palet warna SOLID (tegas, teks putih)
 const AVATAR_COLORS = [
@@ -45,10 +44,10 @@ const getKategoriBadgeStyle = (kat = '') => {
 
 const getPosisiBadgeStyle = (posisi = '') => {
   const p = posisi.toLowerCase()
-  if (p === 'kiper') return 'bg-orange-500 text-white'
-  if (p === 'anchor') return 'bg-blue-600 text-white'
-  if (p === 'flank') return 'bg-pink-600 text-white'
-  if (p === 'pivot') return 'bg-emerald-600 text-white'
+  if (p.includes('kiper') || p.includes('penjaga')) return 'bg-orange-500 text-white'
+  if (p.includes('belakang') || p.includes('bek')) return 'bg-blue-600 text-white'
+  if (p.includes('gelandang') || p.includes('tengah')) return 'bg-emerald-600 text-white'
+  if (p.includes('penyerang') || p.includes('striker') || p.includes('depan')) return 'bg-rose-600 text-white'
   return 'bg-slate-500 text-white'
 }
 
@@ -70,18 +69,13 @@ const sortKategori = (data) => {
 }
 
 export default function SiswaTab({ siswaList = [], onRefresh }) {
-  const [view, setView] = useState('list') // 'list' | 'form' | 'kategori'
+  const [view, setView] = useState('list') // 'list' | 'form'
   const [selectedSiswa, setSelectedSiswa] = useState(null)
   const [kategoriList, setKategoriList] = useState([])
   const [search, setSearch] = useState('')
   const [filterKategori, setFilterKategori] = useState('Semua')
 
-  const fetchKategori = useCallback(async () => {
-    const { data } = await supabase.from('kategori').select('*')
-    if (data) setKategoriList(sortKategori(data))
-  }, [])
-
-  // Fetch awal langsung di dalam effect agar tidak kena lint error cascading render
+  // Panggil data kategori dari Master Data (tabel kategori)
   useEffect(() => {
     let isMounted = true
 
@@ -120,17 +114,6 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
     if (onRefresh) onRefresh()
   }
 
-  // Pindah ke halaman Kelola Kategori
-  if (view === 'kategori') {
-    return (
-      <KategoriManager
-        kategoriList={kategoriList}
-        onRefresh={fetchKategori}
-        onBack={() => setView('list')}
-      />
-    )
-  }
-
   // Pindah ke halaman Tambah / Edit Siswa
   if (view === 'form') {
     return (
@@ -164,37 +147,28 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
                 Data Siswa
               </h2>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#00AA5B] text-white px-2.5 py-0.5 rounded-full">
-                <Trophy size={10} /> Akademi
+                <Trophy size={10} /> Barudak FC
               </span>
             </div>
             <p className="text-xs text-[#6D7588] mt-0.5">
-              Kelola profil lengkap siswa, kategori umur & kode QR.
+              Kelola profil lengkap pemain, kelompok usia & kode QR.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={() => setView('kategori')}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3.5 py-2.5 rounded-lg transition cursor-pointer"
-          >
-            <Tag size={15} />
-            <span>Kategori</span>
-          </button>
-          <button
-            onClick={() => {
-              setSelectedSiswa(null)
-              setView('form')
-            }}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-[#00AA5B] hover:bg-[#009450] text-white text-xs font-bold px-4 py-2.5 rounded-lg transition cursor-pointer"
-          >
-            <Plus size={16} />
-            <span>Tambah Siswa</span>
-          </button>
-        </div>
+        <button
+          onClick={() => {
+            setSelectedSiswa(null)
+            setView('form')
+          }}
+          className="inline-flex items-center justify-center gap-1.5 bg-[#00AA5B] hover:bg-[#009450] text-white text-xs font-bold px-4 py-2.5 rounded-lg transition cursor-pointer shrink-0"
+        >
+          <Plus size={16} />
+          <span>Tambah Siswa</span>
+        </button>
       </div>
 
-      {/* 3 Ringkasan Mini: Tumpuk rapi di HP (ga kepotong), menyamping di Desktop */}
+      {/* 3 Ringkasan Mini */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -239,7 +213,7 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
         </div>
       </div>
 
-      {/* Search & Filter Kategori (Pakai flex-wrap: 100% bebas scrollbar!) */}
+      {/* Search & Filter Kategori */}
       <div className="bg-white rounded-xl border border-[#E5E7E9] p-3.5 space-y-3">
         <div className="relative">
           <Search
@@ -292,7 +266,7 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
           </div>
         ) : (
           <>
-            {/* Versi Mobile (Card Modern Warna Solid, tombol sejajar rapi) */}
+            {/* Versi Mobile */}
             <div className="divide-y divide-[#F0F3F7] md:hidden">
               {filteredSiswa.map((siswa) => (
                 <div
@@ -312,7 +286,6 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
                         {siswa.nama}
                       </p>
 
-                      {/* Badges Warna Solid */}
                       <div className="flex items-center flex-wrap gap-1 mt-1">
                         <span
                           className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md ${getKategoriBadgeStyle(
@@ -348,7 +321,6 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
                     </div>
                   </div>
 
-                  {/* Tombol Edit & Hapus Sejajar Rapi */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={() => {
@@ -372,7 +344,7 @@ export default function SiswaTab({ siswaList = [], onRefresh }) {
               ))}
             </div>
 
-            {/* Versi Desktop (Tabel Rapi Warna Solid) */}
+            {/* Versi Desktop */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>

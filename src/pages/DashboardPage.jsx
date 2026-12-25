@@ -12,11 +12,13 @@ import JadwalTab from '../components/dashboard/JadwalTab'
 import IuranTab from '../components/dashboard/IuranTab'
 import KartuTab from '../components/dashboard/KartuTab'
 import LaporanTab from '../components/dashboard/LaporanTab'
+import MasterDataTab from '../components/dashboard/MasterDataTab'
+import PengaturanTab from '../components/dashboard/PengaturanTab'
 
 export default function DashboardPage({ session }) {
   const [activeTab, setActiveTab] = useState(() => {
     try {
-      return localStorage.getItem('futsal_active_tab') || 'beranda'
+      return localStorage.getItem('barudak_active_tab') || 'beranda'
     } catch {
       return 'beranda'
     }
@@ -24,12 +26,40 @@ export default function DashboardPage({ session }) {
   const [absenHariIni, setAbsenHariIni] = useState([])
   const [siswaList, setSiswaList] = useState([])
   const [rekapList, setRekapList] = useState([])
+  const [brand, setBrand] = useState({
+    nama_akademi: 'Football Academy Barudak FC',
+    logo_url: ''
+  })
 
   useEffect(() => {
     try {
-      localStorage.setItem('futsal_active_tab', activeTab)
+      localStorage.setItem('barudak_active_tab', activeTab)
     } catch {
       // Abaikan jika storage diblokir
+    }
+  }, [activeTab])
+
+  useEffect(() => {
+    let isMounted = true
+
+    async function loadBrand() {
+      const { data } = await supabase
+        .from('pengaturan')
+        .select('nama_akademi, logo_url')
+        .eq('id', 1)
+        .single()
+
+      if (!isMounted || !data) return
+      setBrand({
+        nama_akademi: data.nama_akademi || 'Football Academy Barudak FC',
+        logo_url: data.logo_url || ''
+      })
+    }
+
+    loadBrand()
+
+    return () => {
+      isMounted = false
     }
   }, [activeTab])
 
@@ -90,7 +120,7 @@ export default function DashboardPage({ session }) {
 
   const handleLogout = () => {
     try {
-      localStorage.removeItem('futsal_active_tab')
+      localStorage.removeItem('barudak_active_tab')
     } catch {
       // Abaikan
     }
@@ -106,7 +136,9 @@ export default function DashboardPage({ session }) {
     jadwal: 'Jadwal Latihan',
     iuran: 'Iuran SPP',
     kartu: 'Cetak Kartu',
-    laporan: 'Laporan'
+    master: 'Master Data',
+    laporan: 'Laporan',
+    pengaturan: 'Identitas & Logo'
   }
 
   return (
@@ -116,12 +148,20 @@ export default function DashboardPage({ session }) {
 
       {/* KONTEN UTAMA */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Header: Hijau Solid Tokopedia di Mobile, Putih Bersih di Desktop */}
+        {/* Header */}
         <header className="bg-[#00AA5B] md:bg-white text-white md:text-[#212121] border-b border-[#009450] md:border-[#E5E7E9] h-16 px-4 md:px-6 flex justify-between items-center sticky top-0 z-20">
           {/* Kiri: Brand / Judul */}
           <div className="flex items-center gap-3 min-w-0">
-            <div className="md:hidden w-9 h-9 bg-white text-[#00AA5B] rounded-xl flex items-center justify-center shrink-0">
-              <Trophy size={18} />
+            <div className="md:hidden w-9 h-9 bg-white text-[#00AA5B] rounded-xl flex items-center justify-center overflow-hidden shrink-0">
+              {brand.logo_url ? (
+                <img
+                  src={brand.logo_url}
+                  alt="Logo"
+                  className="w-full h-full object-contain p-0.5"
+                />
+              ) : (
+                <Trophy size={18} />
+              )}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -135,7 +175,7 @@ export default function DashboardPage({ session }) {
               <p className="text-[11px] text-white/85 md:text-[#6D7588] truncate">
                 {activeTab === 'beranda'
                   ? `Halo, ${session.user.email?.split('@')[0] || 'Pelatih'}`
-                  : 'FutsalHub Academy'}
+                  : brand.nama_akademi}
               </p>
             </div>
           </div>
@@ -194,6 +234,8 @@ export default function DashboardPage({ session }) {
           {activeTab === 'jadwal' && <JadwalTab />}
           {activeTab === 'iuran' && <IuranTab siswaList={siswaList} />}
           {activeTab === 'kartu' && <KartuTab siswaList={siswaList} />}
+          {activeTab === 'master' && <MasterDataTab />}
+          {activeTab === 'pengaturan' && <PengaturanTab />}
           {activeTab === 'laporan' && (
             <LaporanTab siswaList={siswaList} rekapList={rekapList} />
           )}

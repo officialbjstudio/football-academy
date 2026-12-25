@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../../../supabaseClient'
 import {
   ArrowLeft,
@@ -12,11 +12,12 @@ import {
   Shield
 } from 'lucide-react'
 
-const POSISI_LIST = ['Kiper', 'Anchor', 'Flank', 'Pivot', 'Belum Ditentukan']
+const DEFAULT_POSISI = ['Kiper', 'Pemain Belakang', 'Gelandang', 'Penyerang', 'Belum Ditentukan']
 
 export default function SiswaForm({ initialData, kategoriList = [], onSaved, onCancel }) {
   const isEdit = Boolean(initialData?.id)
   const [loading, setLoading] = useState(false)
+  const [posisiList, setPosisiList] = useState(DEFAULT_POSISI)
 
   const [form, setForm] = useState({
     nama: initialData?.nama || '',
@@ -30,9 +31,38 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
     alamat: initialData?.alamat || ''
   })
 
+  // Ambil daftar posisi langsung dari Master Data (tabel posisi)
+  useEffect(() => {
+    let isMounted = true
+
+    async function loadPosisi() {
+      const { data, error } = await supabase
+        .from('posisi')
+        .select('nama')
+        .order('id', { ascending: true })
+
+      if (!isMounted || error || !data || data.length === 0) return
+
+      const list = data.map((p) => p.nama)
+      setPosisiList(list)
+      if (!isEdit) {
+        setForm((prev) => ({
+          ...prev,
+          posisi: list.includes(prev.posisi) ? prev.posisi : list[0]
+        }))
+      }
+    }
+
+    loadPosisi()
+
+    return () => {
+      isMounted = false
+    }
+  }, [isEdit])
+
   const generateKodeQR = () => {
     const random = Math.floor(1000 + Math.random() * 9000)
-    return `FUT-${random}`
+    return `BRK-${random}`
   }
 
   const handleSubmit = async (e) => {
@@ -94,7 +124,7 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
               </span>
             </div>
             <p className="text-xs text-[#6D7588] truncate">
-              Lengkapi identitas anak dan kontak orang tua / wali.
+              Lengkapi identitas pemain dan kontak orang tua / wali.
             </p>
           </div>
         </div>
@@ -107,7 +137,7 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
             <User size={16} />
           </div>
           <div>
-            <h3 className="text-sm font-extrabold text-[#212121]">Identitas Anak</h3>
+            <h3 className="text-sm font-extrabold text-[#212121]">Identitas Pemain</h3>
             <p className="text-[11px] text-[#6D7588]">
               Data utama profil siswa dan kartu QR absensi.
             </p>
@@ -141,7 +171,7 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
                 />
                 <input
                   type="text"
-                  placeholder="FUT-1234"
+                  placeholder="BRK-1234"
                   value={form.kode_qr}
                   onChange={(e) => setForm({ ...form, kode_qr: e.target.value })}
                   className="w-full bg-[#F8FAFC] border border-[#E5E7E9] rounded-lg pl-9 pr-3 py-2.5 text-xs font-mono font-bold text-[#212121] focus:bg-white focus:outline-none focus:border-[#00AA5B] transition"
@@ -160,7 +190,7 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
 
           <div>
             <label className="block text-[11px] font-bold text-[#6D7588] mb-1">
-              Kategori / Kelas *
+              Kategori / Kelompok Usia *
             </label>
             <div className="relative">
               <Tag
@@ -226,7 +256,7 @@ export default function SiswaForm({ initialData, kategoriList = [], onSaved, onC
                 onChange={(e) => setForm({ ...form, posisi: e.target.value })}
                 className="w-full bg-[#F8FAFC] border border-[#E5E7E9] rounded-lg pl-9 pr-3 py-2.5 text-xs font-semibold text-[#212121] focus:bg-white focus:outline-none focus:border-[#00AA5B] transition"
               >
-                {POSISI_LIST.map((pos) => (
+                {posisiList.map((pos) => (
                   <option key={pos} value={pos}>
                     {pos}
                   </option>

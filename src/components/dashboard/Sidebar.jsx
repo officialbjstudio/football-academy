@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import {
   LogOut,
   QrCode,
@@ -9,7 +10,9 @@ import {
   Calendar,
   Wallet,
   CreditCard,
-  BarChart3
+  BarChart3,
+  Database,
+  Settings
 } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 
@@ -27,32 +30,82 @@ const menuGroups = [
     items: [
       { id: 'jadwal', label: 'Jadwal Latihan', icon: Calendar },
       { id: 'iuran', label: 'Iuran SPP', icon: Wallet },
-      { id: 'kartu', label: 'Cetak Kartu', icon: CreditCard }
+      { id: 'kartu', label: 'Cetak Kartu', icon: CreditCard },
+      { id: 'master', label: 'Master Data', icon: Database }
     ]
   },
   {
     title: 'Lainnya',
     items: [
       { id: 'laporan', label: 'Laporan', icon: BarChart3 },
-      { id: 'akun', label: 'Pengaturan', icon: User }
+      { id: 'pengaturan', label: 'Identitas & Logo', icon: Settings },
+      { id: 'akun', label: 'Akun', icon: User }
     ]
   }
 ]
 
 export default function Sidebar({ activeTab, onNavigate }) {
+  const [brand, setBrand] = useState({
+    nama_akademi: 'Football Academy Barudak FC',
+    subtitle: 'Sistem Absensi Digital QR Code',
+    logo_url: ''
+  })
+
+  useEffect(() => {
+    let isMounted = true
+
+    async function loadBrand() {
+      const { data } = await supabase
+        .from('pengaturan')
+        .select('nama_akademi, subtitle, logo_url')
+        .eq('id', 1)
+        .single()
+
+      if (!isMounted || !data) return
+      setBrand({
+        nama_akademi: data.nama_akademi || 'Football Academy Barudak FC',
+        subtitle: data.subtitle || 'Sistem Absensi Digital QR Code',
+        logo_url: data.logo_url || ''
+      })
+    }
+
+    loadBrand()
+
+    return () => {
+      isMounted = false
+    }
+  }, [activeTab])
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem('barudak_active_tab')
+    } catch {
+      // Abaikan
+    }
+    supabase.auth.signOut()
+  }
+
   return (
     <aside className="hidden md:flex md:flex-col w-64 bg-white border-r border-[#E5E7E9] sticky top-0 h-screen shrink-0">
       {/* Brand Header */}
-      <div className="px-5 h-16 border-b border-[#E5E7E9] flex items-center gap-2.5">
-        <div className="w-8 h-8 bg-[#00AA5B] text-white rounded-lg flex items-center justify-center shrink-0">
-          <Trophy size={17} />
+      <div className="px-4 h-16 border-b border-[#E5E7E9] flex items-center gap-2.5">
+        <div className="w-9 h-9 bg-[#00AA5B] text-white rounded-lg flex items-center justify-center overflow-hidden shrink-0">
+          {brand.logo_url ? (
+            <img
+              src={brand.logo_url}
+              alt="Logo"
+              className="w-full h-full object-contain bg-white p-0.5"
+            />
+          ) : (
+            <Trophy size={18} />
+          )}
         </div>
-        <div className="leading-tight">
-          <span className="font-extrabold text-[#00AA5B] text-base tracking-tight block">
-            futsal<span className="text-[#212121]">hub</span>
+        <div className="leading-tight min-w-0">
+          <span className="font-extrabold text-[#212121] text-xs tracking-tight block truncate">
+            {brand.nama_akademi}
           </span>
-          <span className="text-[10px] font-semibold text-[#6D7588] tracking-wide uppercase">
-            Academy Panel
+          <span className="text-[10px] font-medium text-[#6D7588] block truncate">
+            {brand.subtitle}
           </span>
         </div>
       </div>
@@ -93,7 +146,6 @@ export default function Sidebar({ activeTab, onNavigate }) {
                         : 'text-[#6D7588] font-medium hover:bg-[#F5F7F9] hover:text-[#212121]'
                     }`}
                   >
-                    {/* Indikator garis hijau aktif di kiri */}
                     {isActive && (
                       <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-[#00AA5B] rounded-r-full" />
                     )}
@@ -110,7 +162,7 @@ export default function Sidebar({ activeTab, onNavigate }) {
       {/* Footer Logout */}
       <div className="p-3 border-t border-[#E5E7E9]">
         <button
-          onClick={() => supabase.auth.signOut()}
+          onClick={handleLogout}
           className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-red-500 hover:bg-red-50 transition cursor-pointer"
         >
           <LogOut size={18} />
