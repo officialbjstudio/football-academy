@@ -78,7 +78,7 @@ const renderPosisiIcon = (type) => {
 
 const splitNama = (namaLengkap = '') => {
   const parts = String(namaLengkap || '').trim().split(' ').filter(Boolean)
-  if (parts.length <= 1) return { depan: 'PEMAIN', belakang: parts[0] || '-' }
+  if (parts.length <= 1) return { depan: '', belakang: parts[0] || '-' }
   return {
     depan: parts.slice(0, -1).join(' '),
     belakang: parts[parts.length - 1]
@@ -154,6 +154,43 @@ const loadImage = (src) =>
     img.src = src
   })
 
+// Helper download aman untuk Browser & APK Android (WebView)
+const saveCanvasImage = async (canvas, fileName) => {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 1.0))
+  if (!blob) throw new Error('Gagal membuat file gambar.')
+
+  // Deteksi apakah dibuka di HP / Android WebView yang mendukung Web Share Files
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  const file = new File([blob], fileName, { type: 'image/png' })
+
+  if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        files: [file],
+        title: fileName
+      })
+      return
+    } catch (err) {
+      // Jika user membatalkan share dialog, jangan tampilkan error
+      if (err?.name === 'AbortError') return
+    }
+  }
+
+  // Fallback standar pakai Blob URL + append ke body
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+
+  setTimeout(() => {
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }, 1000)
+}
+
 export default function KartuTab({ siswaList = [] }) {
   const [search, setSearch] = useState('')
   const [filterKategori, setFilterKategori] = useState('Semua')
@@ -215,12 +252,11 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.save()
       ctx.clip()
 
-      // Download SISI BELAKANG (KARTU ANGGOTA + Logo Academy besar + 2 baris teks)
+      // Download SISI BELAKANG
       if (isBack) {
         ctx.fillStyle = theme.hex
         ctx.fillRect(0, 0, W, H)
 
-        // Pola diagonal tipis
         ctx.strokeStyle = 'rgba(255,255,255,0.12)'
         ctx.lineWidth = 6
         for (let i = -2; i < 16; i++) {
@@ -230,7 +266,6 @@ export default function KartuTab({ siswaList = [] }) {
           ctx.stroke()
         }
 
-        // Lingkaran aksen tengah
         ctx.strokeStyle = 'rgba(255,255,255,0.22)'
         ctx.lineWidth = 5
         ctx.beginPath()
@@ -244,14 +279,12 @@ export default function KartuTab({ siswaList = [] }) {
         ctx.stroke()
         ctx.setLineDash([])
 
-        // Teks KARTU ANGGOTA di atas logo
         ctx.fillStyle = '#FFFFFF'
         ctx.font = '900 28px system-ui, sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillText('KARTU ANGGOTA', W / 2, H / 2 - 220)
 
-        // Card putih tengah untuk logo
         const logoImg = await loadImage(brand.logo_url)
         drawRoundRect(ctx, W / 2 - 165, H / 2 - 165, 330, 330, 56)
         ctx.fillStyle = '#FFFFFF'
@@ -270,7 +303,6 @@ export default function KartuTab({ siswaList = [] }) {
           ctx.fillText('BFC', W / 2, H / 2)
         }
 
-        // 2 Baris Nama Academy di bawah logo
         ctx.fillStyle = 'rgba(255,255,255,0.92)'
         ctx.font = '800 22px system-ui, sans-serif'
         ctx.textAlign = 'center'
@@ -283,13 +315,10 @@ export default function KartuTab({ siswaList = [] }) {
 
         ctx.restore()
 
-        const link = document.createElement('a')
         const safeName = String(siswa.nama || 'SISWA')
           .toUpperCase()
           .replace(/[^A-Z0-9]+/g, '-')
-        link.download = `KARTU-BELAKANG-${safeName}.png`
-        link.href = canvas.toDataURL('image/png', 1.0)
-        link.click()
+        await saveCanvasImage(canvas, `KARTU-BELAKANG-${safeName}.png`)
         return
       }
 
@@ -468,13 +497,15 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.font = '800 14px system-ui, sans-serif'
       ctx.fillText('FOTO', 82, 780)
 
-      // Tengah: Nama & Posisi
-      ctx.fillStyle = '#6D7588'
-      ctx.font = '700 18px system-ui, sans-serif'
-      ctx.fillText(depan.toUpperCase(), W / 2, 692)
+      // Tengah: Nama (Ukuran Depan & Belakang SAMA BESAR) & Posisi
       ctx.fillStyle = '#1F2937'
-      ctx.font = '900 38px system-ui, sans-serif'
-      ctx.fillText(belakang.toUpperCase().slice(0, 14), W / 2, 730)
+      ctx.font = '900 24px system-ui, sans-serif'
+      if (depan) {
+        ctx.fillText(depan.toUpperCase().slice(0, 18), W / 2, 696)
+        ctx.fillText(belakang.toUpperCase().slice(0, 18), W / 2, 726)
+      } else {
+        ctx.fillText(belakang.toUpperCase().slice(0, 18), W / 2, 712)
+      }
       ctx.fillStyle = '#DC2626'
       ctx.font = '800 14px system-ui, sans-serif'
       ctx.fillText(getPosisiLabel(siswa.posisi), W / 2, 762)
@@ -540,13 +571,10 @@ export default function KartuTab({ siswaList = [] }) {
 
       ctx.restore()
 
-      const link = document.createElement('a')
       const safeName = String(siswa.nama || 'SISWA')
         .toUpperCase()
         .replace(/[^A-Z0-9]+/g, '-')
-      link.download = `KARTU-${safeName}.png`
-      link.href = canvas.toDataURL('image/png', 1.0)
-      link.click()
+      await saveCanvasImage(canvas, `KARTU-${safeName}.png`)
     } catch (err) {
       console.error('Gagal download kartu:', err)
       alert('Gagal membuat gambar kartu. Coba lagi.')
@@ -889,10 +917,16 @@ export default function KartuTab({ siswaList = [] }) {
                             <span className={`text-[7px] font-extrabold ${theme.text} mt-0.5 uppercase tracking-wide`}>FOTO</span>
                           </div>
 
-                          {/* Tengah: Nama & Posisi */}
+                          {/* Tengah: Nama (Ukuran Depan & Belakang Sama Besar) & Posisi */}
                           <div className="flex-1 text-center min-w-0">
-                            <p className="text-[9px] font-bold text-[#6D7588] uppercase tracking-widest truncate">{depan}</p>
-                            <h3 className="text-xl font-black text-[#1F2937] uppercase leading-none tracking-tight truncate">{belakang}</h3>
+                            {depan && (
+                              <p className="text-[13px] font-black text-[#1F2937] uppercase leading-tight tracking-tight truncate">
+                                {depan}
+                              </p>
+                            )}
+                            <h3 className="text-[13px] font-black text-[#1F2937] uppercase leading-tight tracking-tight truncate">
+                              {belakang}
+                            </h3>
                             <p className="text-[8px] font-extrabold text-red-600 uppercase tracking-wide mt-1 truncate">
                               {getPosisiLabel(siswa.posisi)}
                             </p>
@@ -928,11 +962,10 @@ export default function KartuTab({ siswaList = [] }) {
                       </div>
                     </div>
 
-                    {/* === SISI BELAKANG (KARTU ANGGOTA + LOGO ACADEMY BESAR + 2 BARIS TEKS) === */}
+                    {/* === SISI BELAKANG === */}
                     <div
                       className={`kartu-face kartu-face-back absolute inset-0 rounded-3xl overflow-hidden shadow-lg border-2 border-[#E5E7E9] ${theme.bg} flex flex-col items-center justify-center p-6`}
                     >
-                      {/* Pola diagonal tipis */}
                       <svg
                         viewBox="0 0 300 445"
                         className="absolute inset-0 w-full h-full pointer-events-none"
@@ -952,12 +985,10 @@ export default function KartuTab({ siswaList = [] }) {
                         <circle cx="150" cy="222" r="126" stroke="#FFFFFF" strokeWidth="1.5" strokeDasharray="7 7" strokeOpacity="0.22" />
                       </svg>
 
-                      {/* Teks KARTU ANGGOTA di atas logo */}
                       <p className="relative z-10 mb-5 text-white text-sm font-black tracking-[0.22em] uppercase drop-shadow-sm">
                         KARTU ANGGOTA
                       </p>
 
-                      {/* Logo Academy Besar Tengah */}
                       <div className="relative z-10 w-44 h-44 rounded-3xl bg-white shadow-2xl border-4 border-white/60 flex items-center justify-center p-4">
                         {brand.logo_url ? (
                           <img
@@ -973,7 +1004,6 @@ export default function KartuTab({ siswaList = [] }) {
                         )}
                       </div>
 
-                      {/* 2 Baris Nama Academy di bawah logo */}
                       <div className="relative z-10 mt-6 text-center drop-shadow-sm">
                         <p className="text-white/90 text-[11px] font-extrabold tracking-[0.2em] uppercase leading-tight">
                           FOOTBALL ACADEMY
