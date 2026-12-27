@@ -85,13 +85,13 @@ const splitNama = (namaLengkap = '') => {
   }
 }
 
-// Semua kartu seragam warna hijau
-const GREEN_THEME = {
-  bg: 'bg-[#00AA5B]',
-  border: 'border-[#00AA5B]',
-  text: 'text-[#008748]',
-  hex: '#00AA5B',
-  darkHex: '#008748'
+// Semua kartu seragam warna ungu
+const CARD_THEME = {
+  bg: 'bg-[#7C3AED]',
+  border: 'border-[#7C3AED]',
+  text: 'text-[#5B21B6]',
+  hex: '#7C3AED',
+  darkHex: '#5B21B6'
 }
 
 const drawRoundRect = (ctx, x, y, w, h, r) => {
@@ -159,7 +159,6 @@ const saveCanvasImage = async (canvas, fileName) => {
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 1.0))
   if (!blob) throw new Error('Gagal membuat file gambar.')
 
-  // Deteksi apakah dibuka di HP / Android WebView yang mendukung Web Share Files
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
   const file = new File([blob], fileName, { type: 'image/png' })
 
@@ -171,12 +170,10 @@ const saveCanvasImage = async (canvas, fileName) => {
       })
       return
     } catch (err) {
-      // Jika user membatalkan share dialog, jangan tampilkan error
       if (err?.name === 'AbortError') return
     }
   }
 
-  // Fallback standar pakai Blob URL + append ke body
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -246,7 +243,7 @@ export default function KartuTab({ siswaList = [] }) {
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = 'high'
 
-      const theme = GREEN_THEME
+      const theme = CARD_THEME
 
       drawRoundRect(ctx, 0, 0, W, H, 48)
       ctx.save()
@@ -549,7 +546,7 @@ export default function KartuTab({ siswaList = [] }) {
       const stats = [
         { label: 'KODE', value: noId, color: '#E11D48' },
         { label: 'GENDER', value: siswa.jenis_kelamin === 'P' ? 'P' : 'L', color: '#F59E0B' },
-        { label: 'STATUS', value: 'AKTIF', color: '#00AA5B' }
+        { label: 'STATUS', value: 'AKTIF', color: '#7C3AED' }
       ]
       const boxW = 176
       const gap = 14
@@ -610,7 +607,7 @@ export default function KartuTab({ siswaList = [] }) {
     window.print()
   }
 
-  const theme = GREEN_THEME
+  const theme = CARD_THEME
 
   return (
     <div className="space-y-4">
@@ -956,7 +953,7 @@ export default function KartuTab({ siswaList = [] }) {
                           </div>
                           <div className="flex flex-col">
                             <span className="text-[6.5px] font-extrabold text-[#6D7588] uppercase leading-tight">STATUS</span>
-                            <div className="bg-[#00AA5B] text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5">AKTIF</div>
+                            <div className="bg-[#7C3AED] text-white text-[10px] font-black py-0.5 rounded-sm mt-0.5">AKTIF</div>
                           </div>
                         </div>
                       </div>
@@ -997,7 +994,7 @@ export default function KartuTab({ siswaList = [] }) {
                             className="w-full h-full object-contain"
                           />
                         ) : (
-                          <div className="flex flex-col items-center justify-center text-[#00AA5B]">
+                          <div className="flex flex-col items-center justify-center text-[#7C3AED]">
                             <Trophy size={64} />
                             <span className="text-lg font-black tracking-wider mt-1">BFC</span>
                           </div>
