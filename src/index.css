@@ -1,12 +1,35 @@
 @import "tailwindcss";
 
 @layer base {
-  html,
-  body {
+  html {
     overscroll-behavior-y: none;
+    /* Naikkan skala dasar di layar HP Android agar teks, tombol & ikon lebih besar & nyaman */
+    font-size: 17.5px;
+  }
+
+  /* Kembalikan ke ukuran standar di tablet / laptop / desktop */
+  @media (min-width: 768px) {
+    html {
+      font-size: 16px;
+    }
   }
 
   body {
+    overscroll-behavior-y: none;
     font-family: 'Poppins', sans-serif;
   }
+}
+
+/* Sembunyikan scrollbar di semua halaman & elemen, tapi tetap bisa di-scroll */
+html,
+body,
+* {
+  -ms-overflow-style: none;  /* Edge lama & IE */
+  scrollbar-width: none;     /* Firefox */
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;             /* Chrome, Edge, Safari */
 }

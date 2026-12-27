@@ -12,16 +12,17 @@ import {
   QrCode,
   TrendingUp
 } from 'lucide-react'
+import { downloadLaporanCSV } from '../../utils/exportLaporanCSV'
 
 const getKategoriBadgeStyle = (kat = '') => {
   const k = kat.toLowerCase()
   if (k.includes('7') || k.includes('8')) return 'bg-sky-600 text-white'
   if (k.includes('10')) return 'bg-[#00AA5B] text-white'
   if (k.includes('12')) return 'bg-teal-600 text-white'
-  if (k.includes('15')) return 'bg-indigo-600 text-white'
-  if (k.includes('18')) return 'bg-purple-600 text-white'
+  if (k.includes('15')) return 'bg-blue-600 text-white'
+  if (k.includes('18')) return 'bg-cyan-600 text-white'
   if (k === 'senior') return 'bg-amber-500 text-white'
-  return 'bg-slate-600 text-white'
+  return 'bg-slate-500 text-white'
 }
 
 const getKategoriBarColor = (kat = '') => {
@@ -29,10 +30,10 @@ const getKategoriBarColor = (kat = '') => {
   if (k.includes('7') || k.includes('8')) return 'bg-sky-600'
   if (k.includes('10')) return 'bg-[#00AA5B]'
   if (k.includes('12')) return 'bg-teal-600'
-  if (k.includes('15')) return 'bg-indigo-600'
-  if (k.includes('18')) return 'bg-purple-600'
+  if (k.includes('15')) return 'bg-blue-600'
+  if (k.includes('18')) return 'bg-cyan-600'
   if (k === 'senior') return 'bg-amber-500'
-  return 'bg-slate-600'
+  return 'bg-slate-500'
 }
 
 const sortKategori = (list) => {
@@ -69,7 +70,7 @@ const formatJam = (createdAt) => {
   })
 }
 
-export default function LaporanTab({ siswaList = [], rekapList = [] }) {
+export default function LaporanTab({ siswaList = [], rekapList = [], onNotify }) {
   const [filterKategori, setFilterKategori] = useState('Semua')
   const today = new Date().toISOString().split('T')[0]
 
@@ -108,34 +109,17 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
   }, [ringkasanKategori])
 
   const handleExportCSV = () => {
-    if (filteredRekap.length === 0) {
-      alert('Belum ada data absensi untuk diunduh.')
-      return
+    const res = downloadLaporanCSV({
+      filteredRekap,
+      filterKategori,
+      totalSiswa: filteredSiswa.length,
+      hadirHariIni
+    })
+    if (onNotify) {
+      onNotify(res.ok ? 'success' : 'error', res.message)
+    } else if (!res.ok) {
+      alert(res.message)
     }
-
-    const header = ['Nama Siswa', 'Kode QR', 'Kategori', 'Tanggal', 'Jam Scan', 'Status']
-    const rows = filteredRekap.map((item) => [
-      `"${(item.siswa?.nama || '-').replace(/"/g, '""')}"`,
-      item.siswa?.kode_qr || '-',
-      item.siswa?.kategori || '-',
-      item.tanggal || '-',
-      formatJam(item.created_at),
-      'Hadir'
-    ])
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [header.join(','), ...rows.map((e) => e.join(','))].join('\n')
-
-    const link = document.createElement('a')
-    link.setAttribute('href', encodeURI(csvContent))
-    link.setAttribute(
-      'download',
-      `laporan-absensi-${filterKategori.toLowerCase()}-${today}.csv`
-    )
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
   }
 
   return (
@@ -148,7 +132,7 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-base md:text-lg font-extrabold text-[#212121]">
+              <h2 className="text-base md:text-lg font-extrabold text-slate-800">
                 Laporan Akademi
               </h2>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#00AA5B] text-white px-2.5 py-0.5 rounded-full">
@@ -165,7 +149,7 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
           {filterKategori !== 'Semua' && (
             <button
               onClick={() => setFilterKategori('Semua')}
-              className="inline-flex items-center justify-center gap-1.5 bg-[#212121] hover:bg-black text-white text-xs font-bold px-3 py-2.5 rounded-lg transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold px-3 py-2.5 rounded-lg transition cursor-pointer"
               title="Reset filter"
             >
               <RotateCcw size={14} />
@@ -177,89 +161,106 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-[#00AA5B] hover:bg-[#009450] disabled:opacity-50 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition cursor-pointer"
           >
             <Download size={15} />
-            <span>Unduh CSV</span>
+            <span>Unduh Excel</span>
           </button>
         </div>
       </div>
 
-      {/* 3 Ringkasan Mini: Tumpuk rapi di HP (ga kepotong), menyamping di Desktop */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+      {/* 3 Ringkasan Utama dengan Watermark Ikon */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="relative overflow-hidden bg-blue-600 text-white rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3 shadow-sm">
+          <Users
+            size={64}
+            strokeWidth={1.5}
+            className="pointer-events-none absolute -right-3 -bottom-3 text-white/15"
+          />
+          <div className="relative z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
             <Users size={18} />
           </div>
-          <div>
-            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
+          <div className="relative z-10">
+            <p className="text-[11px] font-semibold text-blue-100 leading-tight">
               Total Siswa
             </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#212121] leading-tight tabular-nums mt-0.5">
+            <p className="text-lg sm:text-xl font-extrabold text-white leading-tight tabular-nums mt-0.5">
               {filteredSiswa.length}
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
+        <div className="relative overflow-hidden bg-[#00AA5B] text-white rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3 shadow-sm">
+          <CheckCircle2
+            size={64}
+            strokeWidth={1.5}
+            className="pointer-events-none absolute -right-3 -bottom-3 text-white/15"
+          />
+          <div className="relative z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
             <CheckCircle2 size={18} />
           </div>
-          <div>
-            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
+          <div className="relative z-10">
+            <p className="text-[11px] font-semibold text-emerald-50 leading-tight">
               Kehadiran
             </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#00AA5B] leading-tight tabular-nums mt-0.5">
+            <p className="text-lg sm:text-xl font-extrabold text-white leading-tight tabular-nums mt-0.5">
               {filteredRekap.length}
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+        <div className="relative overflow-hidden bg-amber-500 text-white rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3 shadow-sm">
+          <Calendar
+            size={64}
+            strokeWidth={1.5}
+            className="pointer-events-none absolute -right-3 -bottom-3 text-white/15"
+          />
+          <div className="relative z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
             <Calendar size={18} />
           </div>
-          <div>
-            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
+          <div className="relative z-10">
+            <p className="text-[11px] font-semibold text-amber-50 leading-tight">
               Hari Ini
             </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#212121] leading-tight tabular-nums mt-0.5">
+            <p className="text-lg sm:text-xl font-extrabold text-white leading-tight tabular-nums mt-0.5">
               {hadirHariIni}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Filter Kategori (flex-wrap, bebas scrollbar) */}
+      {/* Filter Kategori (flex-wrap, bebas scrollbar di HP) */}
       {kategoriList.length > 0 && (
-        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3.5 flex items-center flex-wrap gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9FA6B2] mr-1">
+        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3.5 flex items-start sm:items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6D7588] shrink-0 pt-1.5 sm:pt-0">
             <Filter size={12} /> Filter:
           </span>
-          {['Semua', ...kategoriList].map((kat) => {
-            const aktif = filterKategori === kat
-            return (
-              <button
-                key={kat}
-                onClick={() => setFilterKategori(kat)}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition cursor-pointer ${
-                  aktif
-                    ? 'bg-[#00AA5B] text-white border-[#00AA5B]'
-                    : 'bg-white text-[#6D7588] border-[#E5E7E9] hover:border-[#00AA5B] hover:text-[#00AA5B]'
-                }`}
-              >
-                {kat}
-              </button>
-            )
-          })}
+          <div className="flex items-center flex-wrap gap-1.5 py-0.5">
+            {['Semua', ...kategoriList].map((kat) => {
+              const aktif = filterKategori === kat
+              return (
+                <button
+                  key={kat}
+                  onClick={() => setFilterKategori(kat)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 border transition cursor-pointer ${
+                    aktif
+                      ? 'bg-[#00AA5B] text-white border-[#00AA5B]'
+                      : 'bg-[#F8FAFC] text-slate-600 border-[#E5E7E9] hover:border-[#00AA5B] hover:text-[#00AA5B]'
+                  }`}
+                >
+                  {kat}
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
 
       {/* Ringkasan per Kategori dengan Progress Bar Solid */}
       <div className="bg-white rounded-xl border border-[#E5E7E9] p-4 space-y-3.5">
         <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#F0F3F7]">
-          <div className="w-8 h-8 rounded-lg bg-[#212121] text-white flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
             <Tag size={15} />
           </div>
           <div>
-            <h3 className="text-sm font-extrabold text-[#212121]">
+            <h3 className="text-sm font-extrabold text-slate-800">
               Statistik per Kategori
             </h3>
             <p className="text-[11px] text-[#6D7588]">
@@ -291,7 +292,7 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
                         {row.jumlahSiswa} siswa
                       </span>
                     </div>
-                    <span className="font-extrabold text-[#212121] tabular-nums">
+                    <span className="font-extrabold text-slate-800 tabular-nums">
                       {row.jumlahHadir} hadir
                     </span>
                   </div>
@@ -313,7 +314,7 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
       {/* Daftar Riwayat Terbaru */}
       <div className="bg-white rounded-xl border border-[#E5E7E9] overflow-hidden">
         <div className="px-4 py-3.5 border-b border-[#F0F3F7] flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-[#212121]">
+          <h3 className="text-sm font-extrabold text-slate-800">
             Riwayat Absensi Terakhir
           </h3>
           <span className="text-[11px] font-bold text-[#6D7588]">
@@ -323,7 +324,7 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
 
         {filteredRekap.length === 0 ? (
           <div className="p-8 text-center">
-            <p className="text-xs font-bold text-[#212121]">Belum ada riwayat absensi</p>
+            <p className="text-xs font-bold text-slate-800">Belum ada riwayat absensi</p>
             <p className="text-[11px] text-[#6D7588] mt-0.5">
               Data akan muncul otomatis setelah siswa melakukan Scan QR.
             </p>
@@ -336,7 +337,7 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
                 className="p-3.5 flex items-center justify-between gap-2.5 hover:bg-[#F8FAFC] transition"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#212121] truncate">
+                  <p className="text-xs font-extrabold text-slate-800 truncate">
                     {item.siswa?.nama || 'Siswa Tidak Dikenal'}
                   </p>
                   <div className="flex items-center flex-wrap gap-1.5 mt-1">
@@ -347,14 +348,14 @@ export default function LaporanTab({ siswaList = [], rekapList = [] }) {
                     >
                       <Tag size={9} /> {item.siswa?.kategori || '-'}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-[#212121] text-white px-2 py-0.5 rounded-md">
-                      <QrCode size={9} /> {item.siswa?.kode_qr || '-'}
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md">
+                      <QrCode size={9} className="text-[#00AA5B]" /> {item.siswa?.kode_qr || '-'}
                     </span>
                   </div>
                 </div>
 
                 <div className="text-right text-[11px] font-medium text-[#6D7588] shrink-0">
-                  <p className="font-bold text-[#212121]">{formatTanggal(item.tanggal)}</p>
+                  <p className="font-bold text-slate-800">{formatTanggal(item.tanggal)}</p>
                   <p className="inline-flex items-center gap-1 mt-0.5">
                     <Clock size={10} className="text-blue-600" />
                     {formatJam(item.created_at)} WIB

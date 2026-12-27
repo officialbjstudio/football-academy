@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabaseClient'
+import ConfirmModal from '../ConfirmModal'
 import {
   Tag,
   Shield,
+  Target,
   Plus,
   Pencil,
   Trash2,
@@ -29,13 +31,25 @@ function CrudSection({
   icon: Icon,
   iconBg,
   placeholder,
-  useKategoriBadge = false
+  badgeMode = 'default', // 'kategori' | 'fokus' | 'default'
+  onNotify
 }) {
   const [items, setItems] = useState([])
   const [newName, setNewName] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [editingName, setEditingName] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const [deleteTarget, setDeleteTarget] = useState(null) // { id, nama }
+  const [deleting, setDeleting] = useState(false)
+
+  const notify = (type, message) => {
+    if (onNotify) {
+      onNotify(type, message)
+    } else {
+      alert(message)
+    }
+  }
 
   const fetchItems = useCallback(async () => {
     const { data, error } = await supabase
@@ -74,10 +88,11 @@ function CrudSection({
     setLoading(false)
 
     if (error) {
-      alert(`Gagal menambah ${title}: ` + error.message)
+      notify('error', `Gagal menambah ${title}: ` + error.message)
       return
     }
     setNewName('')
+    notify('success', `"${val}" berhasil ditambahkan ke ${title}!`)
     fetchItems()
   }
 
@@ -90,27 +105,38 @@ function CrudSection({
       .update({ nama: val })
       .eq('id', id)
     if (error) {
-      alert(`Gagal memperbarui ${title}: ` + error.message)
+      notify('error', `Gagal memperbarui ${title}: ` + error.message)
       return
     }
     setEditingId(null)
     setEditingName('')
+    notify('success', `Data ${title} berhasil diperbarui!`)
     fetchItems()
   }
 
-  const handleDelete = async (id, nama) => {
-    if (!window.confirm(`Hapus "${nama}" dari ${title}?`)) return
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    const { error } = await supabase
+      .from(tableName)
+      .delete()
+      .eq('id', deleteTarget.id)
+    setDeleting(false)
 
-    const { error } = await supabase.from(tableName).delete().eq('id', id)
     if (error) {
-      alert(`Gagal menghapus ${title}: ` + error.message)
+      setDeleteTarget(null)
+      notify('error', `Gagal menghapus ${title}: ` + error.message)
       return
     }
+
+    const nama = deleteTarget.nama
+    setDeleteTarget(null)
+    notify('success', `"${nama}" berhasil dihapus dari ${title}!`)
     fetchItems()
   }
 
   return (
-    <div className="bg-white rounded-xl border border-[#E5E7E9] overflow-hidden">
+    <div className="bg-white rounded-xl border border-[#E5E7E9] overflow-hidden flex flex-col">
       {/* Header Section */}
       <div className="px-4 py-3.5 border-b border-[#F0F3F7] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -196,13 +222,18 @@ function CrudSection({
                 </div>
               ) : (
                 <>
-                  {useKategoriBadge ? (
+                  {badgeMode === 'kategori' ? (
                     <span
                       className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-md ${getKategoriBadgeStyle(
                         item.nama
                       )}`}
                     >
                       <Tag size={10} /> {item.nama}
+                    </span>
+                  ) : badgeMode === 'fokus' ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#212121]">
+                      <Target size={13} className="text-[#00AA5B]" />
+                      {item.nama}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#212121]">
@@ -225,7 +256,7 @@ function CrudSection({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(item.id, item.nama)}
+                      onClick={() => setDeleteTarget({ id: item.id, nama: item.nama })}
                       className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                       title="Hapus"
                     >
@@ -238,11 +269,20 @@ function CrudSection({
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title={`Hapus ${title}?`}
+        message={`"${deleteTarget?.nama || ''}" akan dihapus permanen dari ${title}.`}
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }
 
-export default function MasterDataTab() {
+export default function MasterDataTab({ onNotify }) {
   return (
     <div className="space-y-4">
       {/* Header Seragam dengan LaporanTab */}
@@ -261,13 +301,13 @@ export default function MasterDataTab() {
               </span>
             </div>
             <p className="text-xs text-[#6D7588] mt-0.5">
-              Kelola daftar kelompok usia dan posisi bermain Football Academy Barudak FC.
+              Kelola kelompok usia, posisi bermain, dan fokus latihan Football Academy Barudak FC.
             </p>
           </div>
         </div>
       </div>
 
-      {/* 2 Kolom CRUD */}
+      {/* Grid CRUD Master Data */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <CrudSection
           title="Kelompok Usia / Kategori"
@@ -276,7 +316,8 @@ export default function MasterDataTab() {
           icon={Tag}
           iconBg="bg-amber-500"
           placeholder="Ketik kategori baru (mis: U-14)..."
-          useKategoriBadge={true}
+          badgeMode="kategori"
+          onNotify={onNotify}
         />
         <CrudSection
           title="Posisi Bermain"
@@ -285,7 +326,21 @@ export default function MasterDataTab() {
           icon={Shield}
           iconBg="bg-blue-600"
           placeholder="Ketik posisi baru..."
+          badgeMode="default"
+          onNotify={onNotify}
         />
+        <div className="md:col-span-2">
+          <CrudSection
+            title="Fokus Latihan"
+            subtitle="Opsi ini otomatis muncul di dropdown Program Latihan"
+            tableName="fokus_latihan"
+            icon={Target}
+            iconBg="bg-[#00AA5B]"
+            placeholder="Ketik fokus latihan baru (mis: Dribbling & Agility)..."
+            badgeMode="fokus"
+            onNotify={onNotify}
+          />
+        </div>
       </div>
     </div>
   )

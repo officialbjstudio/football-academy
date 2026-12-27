@@ -2,22 +2,14 @@ import { useMemo } from 'react'
 import {
   Users,
   QrCode,
-  ClipboardList,
-  CalendarDays,
-  Wallet,
-  CreditCard,
-  BarChart3,
   UserCheck,
+  FileText,
+  UserX,
   Clock,
   Tag,
   CheckCircle2,
   ArrowRight,
-  Trophy,
-  Settings,
-  Shield,
-  Award,
-  Database,
-  User
+  Trophy
 } from 'lucide-react'
 
 const AVATAR_COLORS = [
@@ -78,33 +70,63 @@ export default function BerandaTab({
     year: 'numeric'
   })
 
-  const hadirHariIni = useMemo(() => {
+  const absenHariIni = useMemo(() => {
     return rekapList.filter((item) => {
       const tgl = String(item.tanggal || '').slice(0, 10)
       return tgl === today
     })
   }, [rekapList, today])
 
+  const statistikHariIni = useMemo(() => {
+    let hadir = 0
+    let izin = 0
+    let alpa = 0
+
+    absenHariIni.forEach((item) => {
+      const status = String(item.status || item.keterangan || 'hadir').toLowerCase()
+      if (status.includes('izin') || status.includes('sakit')) {
+        izin += 1
+      } else if (status.includes('alpa') || status.includes('alpha') || status.includes('tidak')) {
+        alpa += 1
+      } else {
+        hadir += 1
+      }
+    })
+
+    return { hadir, izin, alpa }
+  }, [absenHariIni])
+
+  const hadirHariIni = useMemo(() => {
+    return absenHariIni.filter((item) => {
+      const status = String(item.status || item.keterangan || 'hadir').toLowerCase()
+      return !status.includes('izin') && !status.includes('sakit') && !status.includes('alpa') && !status.includes('alpha') && !status.includes('tidak')
+    })
+  }, [absenHariIni])
+
   const shortcutMenus = [
-    { id: 'siswa', label: 'Data Siswa', icon: Users, color: 'bg-blue-600 text-white' },
-    { id: 'scan', label: 'Scan QR', icon: QrCode, color: 'bg-[#00AA5B] text-white' },
-    { id: 'rekap', label: 'Rekap', icon: ClipboardList, color: 'bg-indigo-600 text-white' },
-    { id: 'jadwal', label: 'Jadwal', icon: CalendarDays, color: 'bg-amber-500 text-white' },
-    { id: 'formasi', label: 'Formasi Tim', icon: Shield, color: 'bg-emerald-600 text-white' },
-    { id: 'evaluasi', label: 'Evaluasi', icon: Award, color: 'bg-orange-500 text-white' },
-    { id: 'iuran', label: 'Iuran SPP', icon: Wallet, color: 'bg-teal-600 text-white' },
-    { id: 'kartu', label: 'Cetak Kartu', icon: CreditCard, color: 'bg-purple-600 text-white' },
-    { id: 'master', label: 'Master Data', icon: Database, color: 'bg-cyan-600 text-white' },
-    { id: 'laporan', label: 'Laporan', icon: BarChart3, color: 'bg-rose-600 text-white' },
-    { id: 'pengaturan', label: 'Identitas', icon: Settings, color: 'bg-slate-700 text-white' },
-    { id: 'akun', label: 'Akun', icon: User, color: 'bg-[#212121] text-white' }
+    { id: 'siswa', label: 'Data Siswa', img: '/icons/siswa.png', bg: 'bg-blue-50 border-blue-100' },
+    { id: 'scan', label: 'Scan QR', img: '/icons/scan.png', bg: 'bg-emerald-50 border-emerald-100' },
+    { id: 'rekap', label: 'Rekap', img: '/icons/rekap.png', bg: 'bg-indigo-50 border-indigo-100' },
+    { id: 'jadwal', label: 'Jadwal', img: '/icons/jadwal.png', bg: 'bg-amber-50 border-amber-100' },
+    { id: 'program', label: 'Program', img: '/icons/program.png', bg: 'bg-lime-50 border-lime-100' },
+    { id: 'formasi', label: 'Formasi Tim', img: '/icons/formasi.png', bg: 'bg-green-50 border-green-100' },
+    { id: 'evaluasi', label: 'Evaluasi', img: '/icons/evaluasi.png', bg: 'bg-orange-50 border-orange-100' },
+    { id: 'iuran', label: 'Iuran SPP', img: '/icons/iuran.png', bg: 'bg-teal-50 border-teal-100' },
+    { id: 'kartu', label: 'Cetak Kartu', img: '/icons/kartu.png', bg: 'bg-purple-50 border-purple-100' },
+    { id: 'master', label: 'Master Data', img: '/icons/master.png', bg: 'bg-cyan-50 border-cyan-100' },
+    { id: 'laporan', label: 'Laporan', img: '/icons/laporan.png', bg: 'bg-rose-50 border-rose-100' },
+    { id: 'pengaturan', label: 'Identitas', img: '/icons/pengaturan.png', bg: 'bg-slate-100 border-slate-200' }
   ]
 
   return (
     <div className="space-y-4">
       {/* Banner Utama Hijau Solid */}
-      <div className="bg-[#00AA5B] rounded-xl p-4 sm:p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+      <div className="bg-[#00AA5B] rounded-xl p-4 sm:p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
+        <Trophy
+          size={110}
+          className="absolute -right-4 -bottom-6 text-white/10 -rotate-12 pointer-events-none"
+        />
+        <div className="flex items-center gap-3.5 relative z-10">
           <div className="w-12 h-12 rounded-2xl bg-white text-[#00AA5B] flex items-center justify-center shrink-0">
             <Trophy size={24} />
           </div>
@@ -123,59 +145,89 @@ export default function BerandaTab({
 
         <button
           onClick={() => onNavigate && onNavigate('scan')}
-          className="inline-flex items-center justify-center gap-2 bg-white hover:bg-[#F0F3F7] text-[#00AA5B] text-xs font-extrabold px-4 py-2.5 rounded-lg transition cursor-pointer shrink-0"
+          className="relative z-10 inline-flex items-center justify-center gap-2 bg-white hover:bg-[#F0F3F7] text-[#00AA5B] text-xs font-extrabold px-4 py-2.5 rounded-lg transition cursor-pointer shrink-0"
         >
           <QrCode size={16} />
           <span>Scan QR Sekarang</span>
         </button>
       </div>
 
-      {/* 3 Ringkasan Mini */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-            <Users size={18} />
+      {/* 4 Card Ringkasan Berwarna dengan Watermark Ikon */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="relative overflow-hidden bg-blue-600 rounded-xl p-3.5 text-white shadow-sm flex items-center gap-3">
+          <Users
+            size={64}
+            className="absolute -right-3 -bottom-3 text-white/15 -rotate-12 pointer-events-none"
+          />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
+            <Users size={20} />
           </div>
-          <div>
-            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
+          <div className="relative z-10 min-w-0">
+            <p className="text-[11px] font-semibold text-white/85 leading-tight truncate">
               Total Siswa
             </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#212121] leading-tight tabular-nums mt-0.5">
+            <p className="text-xl font-extrabold text-white leading-tight tabular-nums mt-0.5">
               {siswaList.length}
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
-            <UserCheck size={18} />
+        <div className="relative overflow-hidden bg-[#00AA5B] rounded-xl p-3.5 text-white shadow-sm flex items-center gap-3">
+          <UserCheck
+            size={64}
+            className="absolute -right-3 -bottom-3 text-white/15 -rotate-12 pointer-events-none"
+          />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
+            <UserCheck size={20} />
           </div>
-          <div>
-            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
-              Hari Ini
+          <div className="relative z-10 min-w-0">
+            <p className="text-[11px] font-semibold text-white/85 leading-tight truncate">
+              Hadir
             </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#00AA5B] leading-tight tabular-nums mt-0.5">
-              {hadirHariIni.length}
+            <p className="text-xl font-extrabold text-white leading-tight tabular-nums mt-0.5">
+              {statistikHariIni.hadir}
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E5E7E9] p-3 sm:p-4 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-            <ClipboardList size={18} />
+        <div className="relative overflow-hidden bg-amber-500 rounded-xl p-3.5 text-white shadow-sm flex items-center gap-3">
+          <FileText
+            size={64}
+            className="absolute -right-3 -bottom-3 text-white/15 -rotate-12 pointer-events-none"
+          />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
+            <FileText size={20} />
           </div>
-          <div>
-            <p className="text-[11px] font-semibold text-[#6D7588] leading-tight">
-              Total Rekap
+          <div className="relative z-10 min-w-0">
+            <p className="text-[11px] font-semibold text-white/85 leading-tight truncate">
+              Izin
             </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#212121] leading-tight tabular-nums mt-0.5">
-              {rekapList.length}
+            <p className="text-xl font-extrabold text-white leading-tight tabular-nums mt-0.5">
+              {statistikHariIni.izin}
+            </p>
+          </div>
+        </div>
+
+        <div className="relative overflow-hidden bg-rose-600 rounded-xl p-3.5 text-white shadow-sm flex items-center gap-3">
+          <UserX
+            size={64}
+            className="absolute -right-3 -bottom-3 text-white/15 -rotate-12 pointer-events-none"
+          />
+          <div className="relative z-10 w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
+            <UserX size={20} />
+          </div>
+          <div className="relative z-10 min-w-0">
+            <p className="text-[11px] font-semibold text-white/85 leading-tight truncate">
+              Alpa
+            </p>
+            <p className="text-xl font-extrabold text-white leading-tight tabular-nums mt-0.5">
+              {statistikHariIni.alpa}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Menu Akses Cepat */}
+      {/* Menu Akses Cepat (Ikon 3D dengan Background Pastel) */}
       <div className="bg-white rounded-xl border border-[#E5E7E9] p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-extrabold text-[#212121]">Akses Cepat</h3>
@@ -184,26 +236,27 @@ export default function BerandaTab({
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
-          {shortcutMenus.map((menu) => {
-            const Icon = menu.icon
-            return (
-              <button
-                key={menu.id}
-                onClick={() => onNavigate && onNavigate(menu.id)}
-                className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-[#F8FAFC] transition cursor-pointer"
+        <div className="grid grid-cols-4 gap-2 sm:gap-3">
+          {shortcutMenus.map((menu) => (
+            <button
+              key={menu.id}
+              onClick={() => onNavigate && onNavigate(menu.id)}
+              className="flex flex-col items-center gap-1.5 p-1 rounded-xl hover:bg-[#F8FAFC] active:scale-95 transition cursor-pointer"
+            >
+              <div
+                className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl border flex items-center justify-center p-1.5 shrink-0 ${menu.bg}`}
               >
-                <div
-                  className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${menu.color}`}
-                >
-                  <Icon size={20} />
-                </div>
-                <span className="text-[11px] font-bold text-[#212121] text-center leading-tight">
-                  {menu.label}
-                </span>
-              </button>
-            )
-          })}
+                <img
+                  src={menu.img}
+                  alt={menu.label}
+                  className="w-full h-full object-contain drop-shadow-sm"
+                />
+              </div>
+              <span className="text-[11px] font-bold text-[#212121] text-center leading-tight">
+                {menu.label}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
 

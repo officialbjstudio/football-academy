@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../supabaseClient'
 import { LogOut, QrCode, Users, ClipboardList, Trophy, Home, User } from 'lucide-react'
 
+import Toast from '../components/Toast'
 import Sidebar from '../components/dashboard/Sidebar'
 import BerandaTab from '../components/dashboard/BerandaTab'
 import SiswaTab from '../components/dashboard/SiswaTab'
@@ -16,6 +17,8 @@ import KartuTab from '../components/dashboard/KartuTab'
 import LaporanTab from '../components/dashboard/LaporanTab'
 import MasterDataTab from '../components/dashboard/MasterDataTab'
 import PengaturanTab from '../components/dashboard/PengaturanTab'
+import ProgramLatihanTab from '../components/dashboard/ProgramLatihanTab'
+import BersihDataTab from '../components/dashboard/BersihDataTab'
 
 export default function DashboardPage({ session }) {
   const [activeTab, setActiveTab] = useState(() => {
@@ -31,6 +34,21 @@ export default function DashboardPage({ session }) {
     nama_akademi: 'Football Academy Barudak FC',
     logo_url: ''
   })
+
+  // State Toast Global
+  const [toast, setToast] = useState({ type: '', message: '' })
+
+  const showToast = useCallback((type, message) => {
+    setToast({ type, message })
+  }, [])
+
+  // Data Profil Pelatih dari user_metadata
+  const userMeta = session?.user?.user_metadata || {}
+  const email = session?.user?.email || ''
+  const namaPelatih = userMeta.nama_lengkap || (email ? email.split('@')[0] : 'Pelatih')
+  const fotoPelatih = userMeta.foto_url || ''
+  const jabatanPelatih = userMeta.spesialisasi || 'Pelatih'
+  const inisialPelatih = namaPelatih.charAt(0).toUpperCase()
 
   useEffect(() => {
     try {
@@ -119,17 +137,25 @@ export default function DashboardPage({ session }) {
     rekap: 'Rekap Absensi',
     akun: 'Akun',
     jadwal: 'Jadwal Latihan',
+    program: 'Program Latihan',
     formasi: 'Formasi Tim',
     evaluasi: 'Evaluasi Kelas',
     iuran: 'Iuran SPP',
     kartu: 'Cetak Kartu',
     master: 'Master Data',
     laporan: 'Laporan',
+    bersih: 'Bersihkan Data',
     pengaturan: 'Identitas & Logo'
   }
 
   return (
     <div className="min-h-screen bg-[#F0F3F7] flex text-[#212121]">
+      {/* ALERT POPUP GLOBAL */}
+      <Toast
+        toast={toast}
+        onClose={() => setToast({ type: '', message: '' })}
+      />
+
       {/* SIDEBAR DESKTOP */}
       <Sidebar activeTab={activeTab} onNavigate={setActiveTab} />
 
@@ -161,7 +187,7 @@ export default function DashboardPage({ session }) {
               </div>
               <p className="text-[11px] text-white/85 md:text-[#6D7588] truncate">
                 {activeTab === 'beranda'
-                  ? `Halo, ${session.user.email?.split('@')[0] || 'Pelatih'}`
+                  ? `Halo, ${namaPelatih}`
                   : brand.nama_akademi}
               </p>
             </div>
@@ -170,22 +196,50 @@ export default function DashboardPage({ session }) {
           {/* Kanan: Profil Pelatih (Desktop) & Avatar + Logout (Mobile) */}
           <div className="flex items-center gap-2.5 shrink-0">
             {/* Desktop */}
-            <div className="hidden md:flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-full border border-[#E5E7E9] bg-[#F8FAFC]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('akun')}
+              className="hidden md:flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-full border border-[#E5E7E9] bg-[#F8FAFC] hover:bg-[#F0F3F7] transition cursor-pointer"
+              title="Buka Pengaturan Akun"
+            >
               <div className="text-right leading-tight">
-                <p className="text-xs font-bold text-[#212121]">Pelatih</p>
-                <p className="text-[11px] text-[#6D7588] max-w-[160px] truncate">
-                  {session.user.email}
+                <p className="text-xs font-bold text-[#212121] max-w-[160px] truncate">
+                  {namaPelatih}
+                </p>
+                <p className="text-[10px] font-semibold text-[#6D7588] max-w-[160px] truncate">
+                  {jabatanPelatih}
                 </p>
               </div>
-              <div className="w-8 h-8 rounded-full bg-[#00AA5B] text-white flex items-center justify-center text-xs font-bold uppercase shrink-0">
-                {session.user.email?.charAt(0) || 'P'}
+              <div className="w-8 h-8 rounded-full bg-[#00AA5B] text-white flex items-center justify-center text-xs font-bold uppercase overflow-hidden shrink-0 border border-[#E5E7E9]">
+                {fotoPelatih ? (
+                  <img
+                    src={fotoPelatih}
+                    alt={namaPelatih}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  inisialPelatih
+                )}
               </div>
-            </div>
+            </button>
 
             {/* Mobile */}
-            <div className="md:hidden w-8 h-8 rounded-full bg-white text-[#00AA5B] flex items-center justify-center text-xs font-extrabold uppercase shrink-0">
-              {session.user.email?.charAt(0) || 'P'}
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('akun')}
+              className="md:hidden w-8 h-8 rounded-full bg-white text-[#00AA5B] flex items-center justify-center text-xs font-extrabold uppercase overflow-hidden shrink-0 border border-white/40 cursor-pointer"
+              title="Akun"
+            >
+              {fotoPelatih ? (
+                <img
+                  src={fotoPelatih}
+                  alt={namaPelatih}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                inisialPelatih
+              )}
+            </button>
             <button
               onClick={handleLogout}
               className="md:hidden p-2 bg-white/15 hover:bg-white/25 text-white rounded-lg transition cursor-pointer"
@@ -218,18 +272,24 @@ export default function DashboardPage({ session }) {
             </div>
           )}
           {activeTab === 'rekap' && <RekapTab rekapList={rekapList} />}
-          {activeTab === 'akun' && <AkunTab session={session} />}
+          {activeTab === 'akun' && (
+            <AkunTab session={session} onNotify={showToast} />
+          )}
           {activeTab === 'jadwal' && <JadwalTab />}
+          {activeTab === 'program' && <ProgramLatihanTab onNotify={showToast} />}
           {activeTab === 'formasi' && <FormasiTab siswaList={siswaList} />}
           {activeTab === 'evaluasi' && (
             <EvaluasiTab siswaList={siswaList} onRefresh={fetchAllData} />
           )}
           {activeTab === 'iuran' && <IuranTab siswaList={siswaList} />}
           {activeTab === 'kartu' && <KartuTab siswaList={siswaList} />}
-          {activeTab === 'master' && <MasterDataTab />}
+          {activeTab === 'master' && <MasterDataTab onNotify={showToast} />}
           {activeTab === 'pengaturan' && <PengaturanTab />}
           {activeTab === 'laporan' && (
-            <LaporanTab siswaList={siswaList} rekapList={rekapList} />
+  <LaporanTab siswaList={siswaList} rekapList={rekapList} onNotify={showToast} />
+)}
+          {activeTab === 'bersih' && (
+            <BersihDataTab onRefresh={fetchAllData} onNotify={showToast} />
           )}
         </main>
       </div>
